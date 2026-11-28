@@ -437,6 +437,7 @@
     <div id="errRev" class="err"></div>
     <button class="btn pri" id="btnRevEnviar">Guardar y enviar al cliente</button>
     <button class="btn sec" id="btnRevDevolver" type="button">↩️ Devolver al técnico para que corrija</button>
+    <button class="btn sec oculto" id="btnRevAnular" type="button" style="border-color:#c0392b;color:#c0392b">🗑️ Anular este cambio (no se le envía al cliente)</button>
   </main>
 
   <!-- ===== Técnico ===== -->
@@ -743,6 +744,13 @@
   <button class="btn sec peq" id="btnTecServListo">Cerrar</button>
 </div></div>
 
+<div id="mAnulado" class="modal oculto"><div class="card">
+  <h3>🗑️ Cambio anulado</h3>
+  <div class="estado-box" id="anTxt" style="background:#eaf3de;color:#27500a"></div>
+  <button class="btn wa" id="btnAnTec">📲 Avisar al técnico</button>
+  <button class="btn pri" id="btnAnListo">Listo</button>
+</div></div>
+
 <div id="mCod" class="modal oculto"><div class="card">
   <h3 id="cdTitulo">🏷️ Códigos de lo autorizado</h3>
   <div class="nota">Ponga el código que falta o corrija el que está mal. <b>El concepto y el precio no cambian</b> y no se le envía nada al cliente. Si cambia la medida, la referencia o el precio, use <b>🔁 Cambiar un ítem ya autorizado</b>.</div>
@@ -838,6 +846,7 @@ function mockApi(o) {
       if (o.accion === 'informes') return res({ ok: true, valorRevision: 60000, informes: mock.infs.filter(function (x) { return x.ESTADO === 'POR REVISAR' || x.ESTADO === 'ENVIADO' || x.ESTADO === 'DEVUELTO'; }).map(function (x) { var f = mockFila(x.NUMERO); return Object.assign({}, x, { datos: x.final || x.original, numFotos: x.fotos.length, previos: mockAprob(x.NUMERO, x.RONDA), orden: { NOMBRE: f.NOMBRE, TELEFONO: f.TELEFONO, CANAL: f.CANAL, TIPO_VEHICULO: f.TIPO_VEHICULO, MODELO: f.MODELO, COLOR: f.COLOR, MOTIVO: f.MOTIVO, ABONO: f.ABONO, TOTAL: f.TOTAL } }); }) });
       if (o.accion === 'enviarInforme') { var ie = mockInf(o.id); ie.final = o.datos; ie.TEXTO_FINAL = o.texto; ie.REVISO = us; ie.FECHA_ENVIO = hoyISO() + ' 10:00'; var sin = !o.datos.items.length; ie.ESTADO = sin ? 'RESPONDIDO' : 'ENVIADO'; if (sin) ie.respuesta = []; if (ie.original.cambio) return res({ ok: true, etapa: 'ESPERANDO CLIENTE' }); mockFila(ie.NUMERO).ETAPA = sin ? 'APROBADO' : 'ESPERANDO CLIENTE'; return res({ ok: true, etapa: mockFila(ie.NUMERO).ETAPA }); }
       if (o.accion === 'respuesta') { var ir = mockInf(o.id); ir.respuesta = o.aprobados; ir.ESTADO = 'RESPONDIDO'; if (o.observacion) mockFila(ir.NUMERO).OBS_TECNICO = (mockFila(ir.NUMERO).OBS_TECNICO ? mockFila(ir.NUMERO).OBS_TECNICO + '\n' : '') + o.observacion + ' (' + us + ', ' + hoyISO() + ' 10:00)'; mockFila(ir.NUMERO).AVISO_TECNICO = o.avisoTecnico || ''; mockFila(ir.NUMERO).AVISO_TECNICO_ENVIADO = ''; var todos = mockAprob(ir.NUMERO); var fr2 = mockFila(ir.NUMERO); if (ir.original.cambio) { fr2.ITEMS_APROBADOS = JSON.stringify(todos); return res({ ok: true, etapa: fr2.ETAPA, aprobados: todos, valorRevision: 60000 }); } fr2.ETAPA = todos.length ? 'APROBADO' : 'NO APROBADO'; fr2.COBRO_REVISION = todos.length ? '' : '60000'; fr2.ITEMS_APROBADOS = JSON.stringify(todos); return res({ ok: true, etapa: fr2.ETAPA, aprobados: todos, valorRevision: 60000 }); }
+      if (o.accion === 'anularCambio') { var ia = mockInf(o.id); if (!ia || !(ia.original || {}).cambio) return rej(new Error('Solo se puede anular un cambio de ítem.')); if (['BORRADOR', 'POR REVISAR', 'DEVUELTO', 'ENVIADO'].indexOf(ia.ESTADO) < 0) return rej(new Error('Ya tiene respuesta')); ia.ESTADO = 'ANULADO'; return res({ ok: true }); }
       if (o.accion === 'devolverInforme') { var iv = mockInf(o.id); if (iv.ESTADO !== 'POR REVISAR') return rej(new Error('Este informe ya se le envió al cliente: no se puede devolver.')); iv.ESTADO = 'DEVUELTO'; iv.DEVOLUCIONES = (iv.DEVOLUCIONES ? iv.DEVOLUCIONES + '\n' : '') + hoyISO() + ' 11:00 ' + us + ': ' + o.motivo; var fv = mockFila(iv.NUMERO); fv.INFORME_DEVUELTO = o.motivo + ' (' + us + ', hoy)'; fv.AVISO_SERVICIO = ''; if (!iv.original.cambio) fv.ETAPA = iv.original.hallazgo ? 'APROBADO' : 'EN TALLER'; return res({ ok: true, numero: iv.NUMERO, tecnico: iv.TECNICO }); }
       if (o.accion === 'iniciarSubida' || o.accion === 'subirParte' || o.accion === 'finSubida') { mockPartes(o).then(res, rej); return; }
       if (o.accion === 'fotosFin') { var ff = mockFila(o.numero)._fin || []; return ff[o.k] ? res({ ok: true, total: ff.length, foto: ff[o.k] }) : rej(new Error('Foto no encontrada')); }
@@ -2158,7 +2167,7 @@ function linCambio(dt) {   // "AMORTIGUADOR 28 CM → AMORTIGUADOR 30 CM"
   return (dt.reemplaza || []).map(function (z) { return z.concepto; }).join(' + ') + ' → ' + (dt.items || []).map(function (i) { return i.concepto; }).join(' + ');
 }
 function itemsTec(o) {
-  return (o.informes || []).map(function (inf) {
+  return (o.informes || []).filter(function (inf) { return inf.ESTADO !== 'ANULADO'; }).map(function (inf) {
     var it = (inf.datos && inf.datos.items) || [];
     var cab = '<div style="margin-top:10px;font-size:14px"><b>Informe ' + inf.RONDA + (inf.datos && inf.datos.cambio ? ' (🔁 cambio de ítem: reemplaza ' + esc((inf.datos.reemplaza || []).map(function (z) { return z.concepto; }).join(', ')) + ')' : inf.datos && inf.datos.hallazgo ? ' (hallazgo nuevo)' : '') + '</b>' + (inf.ESTADO === 'DEVUELTO' ? ' <span style="color:#a32d2d">(devuelto para corregir)</span>' : inf.ESTADO === 'BORRADOR' ? ' <span style="color:#0c447c">(en progreso, sin enviar)</span>' : '');
     if (!it.length) return cab + '<div class="nota">Sin ítems por autorizar.</div></div>';
@@ -2603,6 +2612,26 @@ function cerrarDevolver() { mostrar('mDev', false); verTab('Informes'); }
 $('btnMdAvisar').onclick = function () { if (avisarTecnico(S.dev.inf.TECNICO, msgTecDevuelto(S.dev.inf, S.dev.motivo))) cerrarDevolver(); };
 $('btnMdNo').onclick = cerrarDevolver;
 $('btnRevDevolver').onclick = function () { abrirDevolver(S.rev.inf); };
+/* anular un cambio de ítem (ej.: solo cambiaba el código): dos toques, sin avisos del navegador */
+$('btnRevAnular').onclick = function () {
+  var b = this, inf = S.rev.inf;
+  if (!b.dataset.ok) {
+    b.dataset.ok = '1'; b.textContent = '⚠️ Toque otra vez para anular el cambio de la orden ' + inf.NUMERO;
+    clearTimeout(b._t); b._t = setTimeout(function () { delete b.dataset.ok; b.textContent = '🗑️ Anular este cambio (no se le envía al cliente)'; }, 6000); return;
+  }
+  clearTimeout(b._t); delete b.dataset.ok; b.disabled = true; b.textContent = 'Anulando…';
+  api({ accion: 'anularCambio', id: inf.ID }).then(function () {
+    b.disabled = false; b.textContent = '🗑️ Anular este cambio (no se le envía al cliente)';
+    var o = inf.orden || {}, msg = '🗑️ *Cambio de ítem anulado* – Orden ' + ordNom(inf.NUMERO, o.NOMBRE) + '\nNo se le envió al cliente: queda autorizado lo que ya estaba.' +
+      '\nSi lo que estaba mal era solo el código, corríjalo en la app: Mis órdenes › ' + inf.NUMERO + ' › 🏷️ Poner o corregir códigos.\n\nApp: ' + appUrl();
+    verTab('Informes');
+    S.anulado = { inf: inf, msg: msg };
+    $('anTxt').textContent = 'Se anuló el cambio de ítem de la orden ' + inf.NUMERO + '. Queda autorizado lo que ya estaba y ya se puede entregar. Avísele al técnico para que corrija el código.';
+    $('btnAnTec').textContent = '📲 Avisar al técnico'; mostrar('mAnulado', true);
+  }).catch(function (e) { b.disabled = false; b.textContent = '🗑️ Anular este cambio (no se le envía al cliente)'; $('errRev').textContent = e.message; });
+};
+$('btnAnTec').onclick = function () { var A = S.anulado; if (avisarTecnico(A.inf.TECNICO, A.msg)) this.textContent = '✓ Aviso abierto en WhatsApp (toque de nuevo si no lo envió)'; };
+$('btnAnListo').onclick = function () { mostrar('mAnulado', false); };
 
 /* ---- revisar y corregir el informe ---- */
 function abrirRevision(inf) {
@@ -2633,6 +2662,7 @@ function abrirRevision(inf) {
   else revCambio();
   $('btnRevEnviar').textContent = inf.ESTADO === 'ENVIADO' ? 'Guardar corrección y reenviar' : 'Guardar y enviar al cliente';
   mostrar('btnRevDevolver', inf.ESTADO === 'POR REVISAR');
+  mostrar('btnRevAnular', !!dt.cambio);
 }
 function datosRev() {
   var dt = S.rev.datos;
