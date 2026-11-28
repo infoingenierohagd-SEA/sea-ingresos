@@ -463,7 +463,7 @@
         <b>🔁 ¿Cuál ítem autorizado hay que cambiar? *</b>
         <div style="font-size:13px;margin:4px 0 6px">Márquelo y abajo, en Cotización, corrija el ítem (ej.: de 28 cm a 30 cm, con su código y precio). Si el cliente aprueba, el ítem viejo se quita y queda el nuevo. Si no aprueba, queda lo que ya estaba autorizado.</div>
         <div id="cambioLista"></div>
-        <div style="font-size:13px;margin-top:8px">¿Solo falta o está mal el <b>código</b> (mismo concepto y precio)? <a href="#" id="lnkSoloCod" style="font-weight:700">🏷️ Corregir solo códigos</a> (no va al cliente).</div>
+        <div style="font-size:13px;margin-top:8px">¿Solo falta o está mal el <b>código</b> (mismo concepto y precio)? <a href="#" id="lnkSoloCod" style="font-weight:700">🏷️ Poner o corregir códigos</a> (no va al cliente).</div>
       </div>
       <div id="boxTipoInf">
         <label style="margin-top:10px">Tipo de informe</label>
@@ -2091,7 +2091,7 @@ function cargarMis() {
         if (pendInf) acc.insertAdjacentHTML('beforeend', '<div class="nota">🔁 Para cambiar un ítem autorizado, espere a que se resuelva el informe que está pendiente.</div>');
         else boton(acc, '🔁 Cambiar un ítem ya autorizado (otra medida, otra referencia…)', 'sec', function () { abrirFormInf(o, true, null, true); });
         var nPend = aprobadosCli(o).filter(codPendiente).length;
-        boton(acc, nPend ? '🏷️ Poner códigos pendientes (' + nPend + ')' : '🏷️ Corregir el código de un ítem autorizado', nPend ? 'pri' : 'sec', function () { abrirCodigos(o); });
+        boton(acc, '🏷️ Poner o corregir códigos' + (nPend ? ' (' + nPend + ' pendiente' + (nPend > 1 ? 's' : '') + ')' : ''), nPend ? 'pri' : 'sec', function () { abrirCodigos(o); });
       }
       if (o.ETAPA === 'TERMINADO' || o.ETAPA === 'LISTO PARA ENTREGA')
         boton(acc, Number(o.NUM_FOTOS_FIN) ? '📸 Agregar más fotos de cómo quedó (' + o.NUM_FOTOS_FIN + ' ya subidas)' : '📸 Agregar fotos de cómo quedó', Number(o.NUM_FOTOS_FIN) ? 'sec' : 'pri', function () { abrirFin(o, true); });
@@ -2145,6 +2145,14 @@ $('btnCdOk').onclick = function () {
     avisoServicio('✓ Quedaron guardados los códigos de la orden ' + o.NUMERO + (mal ? '. Ojo: todavía falta algún código.' : '.') + ' Avísele a Alexander (servicio técnico).', msg, o.NUMERO);
   }).catch(function (e) { $('btnCdOk').disabled = false; $('errCd').textContent = e.message; });
 };
+/* un cambio donde lo nuevo quedó igual a lo que estaba no tiene sentido mandarlo al cliente */
+function cambioIgual(dt) {
+  if (!dt || !dt.cambio) return '';
+  var firma = function (l, cod) { return (l || []).map(function (i) { return [cod ? String(i.codigo || '').trim().toUpperCase() : '', String(i.concepto || '').trim().toUpperCase().replace(/\s+/g, ' '), Number(i.cantidad || 1), Number(i.valor || 0)].join('|'); }).sort().join('#'); };
+  if (firma(dt.items, true) === firma(dt.reemplaza, true)) return 'Lo nuevo quedó igual a lo que estaba autorizado. Corrija en la cotización la medida o referencia (ej.: "Amortiguadores traseros 30 cm") y el valor si cambia.';
+  if (firma(dt.items, false) === firma(dt.reemplaza, false)) return 'Solo cambió el código (mismo concepto y precio): eso no se le manda al cliente. Use 🏷️ Poner o corregir códigos, en Mis órdenes.';
+  return '';
+}
 function linCambio(dt) {   // "AMORTIGUADOR 28 CM → AMORTIGUADOR 30 CM"
   return (dt.reemplaza || []).map(function (z) { return z.concepto; }).join(' + ') + ' → ' + (dt.items || []).map(function (i) { return i.concepto; }).join(' + ');
 }
@@ -2309,6 +2317,7 @@ $('btnEnviarInf').onclick = function () {
   var e = validarInforme($('infItems'), I.items, $('infComps'), I.comps, I.tipo, desc, I.hallazgo);
   if (I.cambio && !I.reemplaza.length) e.unshift('marcar arriba cuál ítem autorizado se cambia');
   if (e.length) { $('errInf').textContent = 'Falta: ' + e.join('; ') + '.'; return; }
+  var eq = cambioIgual({ cambio: I.cambio, items: items, reemplaza: I.reemplaza }); if (eq) { $('errInf').textContent = eq; return; }
   $('errInf').textContent = '';
   I.datos = { tipo: I.tipo, componentes: comps, descripcion: desc, observaciones: '', items: items, hallazgo: !!I.hallazgo };
   if (I.cambio) { I.datos.cambio = true; I.datos.reemplaza = I.reemplaza; }
@@ -2728,8 +2737,10 @@ $('btnRevEnviar').onclick = function () {
   var ev = validarInforme($('revItems'), S.rev.datos.items, $('revComps'), S.rev.datos.componentes, d.tipo, d.descripcion, d.hallazgo);
   if (ev.length) { $('errRev').textContent = 'Falta: ' + ev.join('; ') + '.'; return; }
   if (!txt) { $('errRev').textContent = 'El mensaje está vacío.'; return; }
-  if (S.rev.editado && txt.indexOf(fmt(sumaItems(inf.previos) + sumaItems(d.items))) < 0 && d.items.length &&
-    !confirm('Usted corrigió el mensaje a mano y el total que dice puede no coincidir con los ítems (' + fmt(sumaItems(inf.previos) + sumaItems(d.items)) + '). ¿Enviar de todas formas?')) return;
+  var eq = cambioIgual(d); if (eq) { $('errRev').textContent = eq; return; }
+  var totOk = sumaItems(previosVigentes(inf, d)) + sumaItems(d.items);   // en un cambio, sin el ítem que se reemplaza
+  if (S.rev.editado && txt.indexOf(fmt(totOk)) < 0 && d.items.length &&
+    !confirm('Usted corrigió el mensaje a mano y el total que dice puede no coincidir con los ítems (' + fmt(totOk) + '). ¿Enviar de todas formas?')) return;
   $('errRev').textContent = ''; btn.disabled = true;
   api({ accion: 'enviarInforme', id: inf.ID, datos: d, texto: txt }).then(function (r) {
     btn.disabled = false;
