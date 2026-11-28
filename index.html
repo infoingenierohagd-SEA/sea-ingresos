@@ -432,6 +432,7 @@
       <div class="nota">Se arma solo con lo de arriba. Puede corregir la redacción aquí mismo antes de enviar.</div>
       <textarea id="revTexto" style="min-height:280px;font-size:14px"></textarea>
       <button class="btn sec peq" id="btnRevRegenerar" type="button">↻ Volver a armar el mensaje</button>
+      <div class="nota" id="revRegNota" style="font-weight:600"></div>
     </div>
     <div id="errRev" class="err"></div>
     <button class="btn pri" id="btnRevEnviar">Guardar y enviar al cliente</button>
@@ -2605,6 +2606,7 @@ $('btnRevDevolver').onclick = function () { abrirDevolver(S.rev.inf); };
 
 /* ---- revisar y corregir el informe ---- */
 function abrirRevision(inf) {
+  $("revRegNota").textContent = ""; delete $("btnRevRegenerar").dataset.ok; $("btnRevRegenerar").textContent = "↻ Volver a armar el mensaje";
   var dt = JSON.parse(JSON.stringify(inf.datos || {}));
   dt.tipo = dt.tipo || inf.TIPO || 'servicio';
   if (esRepuesto(inf.orden.TIPO_VEHICULO)) dt.tipo = 'servicio';
@@ -2725,7 +2727,21 @@ $('btnIADeshacer').onclick = function () {
   S.iaAntes = null; mostrar('btnIADeshacer', false);
 };
 $('revTexto').oninput = function () { S.rev.editado = true; };
-$('btnRevRegenerar').onclick = function () { if (S.rev.editado && !confirm('Se pierden las correcciones hechas a mano en el mensaje. ¿Volver a armarlo?')) return; S.rev.editado = false; revCambio(); };
+/* sin confirm(): si Chrome bloqueó los avisos de la página, el botón parecía no hacer nada */
+$('btnRevRegenerar').onclick = function () {
+  var b = this, n = $('revRegNota');
+  if (S.rev.editado && !b.dataset.ok) {
+    b.dataset.ok = '1'; b.textContent = '⚠️ Toque otra vez para confirmar (se pierde lo corregido a mano)';
+    n.style.color = '#7a5b00'; n.textContent = 'El mensaje tiene correcciones hechas a mano o con Claude.';
+    clearTimeout(b._t); b._t = setTimeout(function () { delete b.dataset.ok; b.textContent = '↻ Volver a armar el mensaje'; n.textContent = ''; }, 6000);
+    return;
+  }
+  clearTimeout(b._t); delete b.dataset.ok; b.textContent = '↻ Volver a armar el mensaje';
+  S.rev.editado = false; revCambio();
+  n.style.color = 'var(--verde)'; n.textContent = '✓ Mensaje armado de nuevo con los ítems de arriba (total ' + fmt(sumaItems(previosVigentes(S.rev.inf, S.rev.datos)) + sumaItems(datosRev().items)) + ').';
+  $('revTexto').scrollTop = 0;
+  clearTimeout(n._t); n._t = setTimeout(function () { n.textContent = ''; }, 6000);
+};
 $('segRevTipo').querySelectorAll('button').forEach(function (b) {
   b.onclick = function () { $('segRevTipo').querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); S.rev.datos.tipo = b.dataset.v; mostrar('cardRevMant', b.dataset.v === 'mantenimiento');
     if (!S.rev.datos.hallazgo) $('lblRevDesc').textContent = b.dataset.v === 'mantenimiento' ? 'Trabajos realizados / comentarios / observaciones *' : 'Descripción del proceso, hallazgos y observaciones *'; revCambio(); };
