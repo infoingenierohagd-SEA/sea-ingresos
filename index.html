@@ -486,7 +486,7 @@
       <h3>Cotización *</h3>
       <div class="nota">Escriba cada repuesto o trabajo que hay que cobrarle al cliente, con su código, concepto, cantidad y valor (todas las casillas son obligatorias).<br>
         Puede agregar varios ítems, repuestos y servicios. Ejemplos: repuesto <i>S-1 · SENSOR PEDALEO ASISTIDO</i>; servicios <i>MDO · DESPINCHE</i>, <i>MDO · INSTALACIÓN DE LLANTA</i>.<br>
-        Alexander o Tatiana le envían esta cotización al cliente. <b>Mientras el cliente no la apruebe, NO haga estos trabajos.</b> Cuando la orden salga 🟢 Aprobado, haga solo los ítems marcados con ✅.</div>
+        Alexander o Tatiana le envían esta cotización al cliente. <b>Mientras el cliente no la apruebe, NO haga estos trabajos.</b> Cuando la orden salga 🟢 Aprobado, haga solo los ítems marcados con ✅.<br>🛡️ <b>Garantía sin costo:</b> escriba <b>GARANTÍA</b> en el concepto (ej.: <i>GARANTÍA orden 5005 – reparación cable</i>) y deje el valor en 0.</div>
       <div id="infItems"></div>
       <button class="btn sec peq" id="btnInfItem" type="button">+ Agregar ítem</button>
       <div class="total"><span>Total</span><span id="infTotal">$ 0</span></div>
@@ -1953,13 +1953,17 @@ function limpiarItems(l) {
 function validarInforme(contItems, itemsCrudos, contComps, comps, tipo, desc, hallazgo) {
   var e = [], items = limpiarItems(itemsCrudos);
   if (!items.length) e.push('la cotización (al menos un ítem)');
-  var malIt = false;
+  var malIt = false, cero = false;
   contItems.querySelectorAll('.itc').forEach(function (d, k) {
     var i = itemsCrudos[k] || {};
-    var ok = String(i.codigo || '').trim() && String(i.concepto || '').trim() && Number(i.cantidad) > 0 && Number(i.valor) > 0;
+    // valor $0 solo para garantía: el concepto debe decir GARANTÍA (así queda claro para el cliente y en el Excel)
+    var gar = /GARANT/i.test(String(i.concepto || '') + ' ' + String(i.codigo || ''));
+    var okVal = Number(i.valor) > 0 || (gar && Number(i.valor) === 0 && String(i.valor) !== '');
+    var ok = String(i.codigo || '').trim() && String(i.concepto || '').trim() && Number(i.cantidad) > 0 && okVal;
+    if (!okVal && Number(i.valor) === 0) cero = true;
     d.classList.toggle('mal', !ok); if (!ok) malIt = true;
   });
-  if (malIt) e.push('código, concepto, cantidad y valor en cada ítem de la cotización');
+  if (malIt) e.push('código, concepto, cantidad y valor en cada ítem de la cotización' + (cero ? ' (si es una garantía sin costo, escriba GARANTÍA en el concepto y deje el valor en 0)' : ''));
   if (tipo === 'mantenimiento') {
     var malNota = false, sinEstado = false;
     contComps.querySelectorAll('.comp').forEach(function (d, k) {
