@@ -1916,7 +1916,7 @@ function pintarItems(cont, items, alCambiar) {
       '<div class="r2"><div><small>Cant. *</small><input class="i_can" type="number" inputmode="numeric" min="1"></div><div><small>Valor unitario *</small><input class="i_val" type="number" inputmode="numeric" min="0"></div>' +
       '<div><small>Total</small><div class="tot"></div></div><button type="button" aria-label="Quitar ítem">×</button></div>';
     var cod = d.querySelector('.i_cod'), con = d.querySelector('.i_con'), can = d.querySelector('.i_can'), val = d.querySelector('.i_val'), tot = d.querySelector('.tot');
-    cod.value = it.codigo || ''; con.value = it.concepto || ''; can.value = it.cantidad || 1; val.value = it.valor || '';
+    cod.value = it.codigo || ''; con.value = it.concepto || ''; can.value = it.cantidad || 1; val.value = (it.valor === '' || it.valor == null) ? '' : it.valor;   // un 0 (garantía) se ve como 0, no en blanco
     function tt() {
       tot.textContent = fmt(Number(it.cantidad || 0) * Number(it.valor || 0)); d.classList.remove('mal');
       cont.querySelectorAll('.optPie').forEach(function (w) { var op = Number(w.dataset.op); w.querySelector('b').textContent = fmt(sumaItems(items.filter(function (i) { return Number(i.op) === op; }))); });
@@ -1925,7 +1925,7 @@ function pintarItems(cont, items, alCambiar) {
     cod.oninput = function () { it.codigo = cod.value.trim().toUpperCase(); tt(); };
     con.oninput = function () { it.concepto = con.value; tt(); };
     can.oninput = function () { it.cantidad = Number(can.value || 0); tt(); };
-    val.oninput = function () { it.valor = Number(val.value || 0); tt(); };
+    val.oninput = function () { it.valor = val.value === '' ? '' : Number(val.value); tt(); };
     tot.textContent = fmt(Number(it.cantidad || 0) * Number(it.valor || 0));
     d.querySelector('button').onclick = function () { items.splice(k, 1); pintarItems(cont, items, alCambiar); if (alCambiar) alCambiar(); };
     cont.appendChild(d);
@@ -1958,7 +1958,7 @@ function validarInforme(contItems, itemsCrudos, contComps, comps, tipo, desc, ha
     var i = itemsCrudos[k] || {};
     // valor $0 solo para garantía: el concepto debe decir GARANTÍA (así queda claro para el cliente y en el Excel)
     var gar = /GARANT/i.test(String(i.concepto || '') + ' ' + String(i.codigo || ''));
-    var okVal = Number(i.valor) > 0 || (gar && Number(i.valor) === 0 && String(i.valor) !== '');
+    var okVal = Number(i.valor) > 0 || (gar && i.valor !== '' && i.valor != null && Number(i.valor) === 0);
     var ok = String(i.codigo || '').trim() && String(i.concepto || '').trim() && Number(i.cantidad) > 0 && okVal;
     if (!okVal && Number(i.valor) === 0) cero = true;
     d.classList.toggle('mal', !ok); if (!ok) malIt = true;
