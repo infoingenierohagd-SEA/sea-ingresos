@@ -846,6 +846,9 @@ function mockApi(o) {
       if (o.accion === 'informes') return res({ ok: true, valorRevision: 60000, informes: mock.infs.filter(function (x) { return x.ESTADO === 'POR REVISAR' || x.ESTADO === 'ENVIADO' || x.ESTADO === 'DEVUELTO'; }).map(function (x) { var f = mockFila(x.NUMERO); return Object.assign({}, x, { datos: x.final || x.original, numFotos: x.fotos.length, previos: mockAprob(x.NUMERO, x.RONDA), orden: { NOMBRE: f.NOMBRE, TELEFONO: f.TELEFONO, CANAL: f.CANAL, TIPO_VEHICULO: f.TIPO_VEHICULO, MODELO: f.MODELO, COLOR: f.COLOR, MOTIVO: f.MOTIVO, ABONO: f.ABONO, TOTAL: f.TOTAL } }); }) });
       if (o.accion === 'enviarInforme') { var ie = mockInf(o.id); ie.final = o.datos; ie.TEXTO_FINAL = o.texto; ie.REVISO = us; ie.FECHA_ENVIO = hoyISO() + ' 10:00'; var sin = !o.datos.items.length; ie.ESTADO = sin ? 'RESPONDIDO' : 'ENVIADO'; if (sin) ie.respuesta = []; if (ie.original.cambio) return res({ ok: true, etapa: 'ESPERANDO CLIENTE' }); mockFila(ie.NUMERO).ETAPA = sin ? 'APROBADO' : 'ESPERANDO CLIENTE'; return res({ ok: true, etapa: mockFila(ie.NUMERO).ETAPA }); }
       if (o.accion === 'respuesta') { var ir = mockInf(o.id); ir.respuesta = o.aprobados; ir.ESTADO = 'RESPONDIDO'; if (o.observacion) mockFila(ir.NUMERO).OBS_TECNICO = (mockFila(ir.NUMERO).OBS_TECNICO ? mockFila(ir.NUMERO).OBS_TECNICO + '\n' : '') + o.observacion + ' (' + us + ', ' + hoyISO() + ' 10:00)'; mockFila(ir.NUMERO).AVISO_TECNICO = o.avisoTecnico || ''; mockFila(ir.NUMERO).AVISO_TECNICO_ENVIADO = ''; var todos = mockAprob(ir.NUMERO); var fr2 = mockFila(ir.NUMERO); if (ir.original.cambio) { fr2.ITEMS_APROBADOS = JSON.stringify(todos); return res({ ok: true, etapa: fr2.ETAPA, aprobados: todos, valorRevision: 60000 }); } fr2.ETAPA = todos.length ? 'APROBADO' : 'NO APROBADO'; fr2.COBRO_REVISION = todos.length ? '' : '60000'; fr2.ITEMS_APROBADOS = JSON.stringify(todos); return res({ ok: true, etapa: fr2.ETAPA, aprobados: todos, valorRevision: 60000 }); }
+      if (o.accion === 'informeParaCorregir') { var lc = mock.infs.filter(function (z) { return z.NUMERO == o.numero && z.ESTADO !== 'ANULADO'; }).sort(function (a, b) { return b.RONDA - a.RONDA; })[0];
+        if (!lc || lc.ESTADO !== 'RESPONDIDO') return rej(new Error('Sin respuesta para corregir')); var fq = mockFila(o.numero);
+        return res({ ok: true, informe: { ID: lc.ID, NUMERO: lc.NUMERO, RONDA: lc.RONDA, ESTADO: lc.ESTADO, TECNICO: lc.TECNICO, FECHA_ENVIO: lc.FECHA_ENVIO, datos: lc.final || lc.original, respuesta: lc.respuesta, previos: mockAprob(lc.NUMERO, lc.RONDA), orden: { NOMBRE: fq.NOMBRE, TELEFONO: fq.TELEFONO, TIPO_VEHICULO: fq.TIPO_VEHICULO, MODELO: fq.MODELO, COLOR: fq.COLOR, ABONO: fq.ABONO, ETAPA: fq.ETAPA } } }); }
       if (o.accion === 'anularCambio') { var ia = mockInf(o.id); if (!ia || !(ia.original || {}).cambio) return rej(new Error('Solo se puede anular un cambio de ítem.')); if (['BORRADOR', 'POR REVISAR', 'DEVUELTO', 'ENVIADO'].indexOf(ia.ESTADO) < 0) return rej(new Error('Ya tiene respuesta')); ia.ESTADO = 'ANULADO'; return res({ ok: true }); }
       if (o.accion === 'devolverInforme') { var iv = mockInf(o.id); if (iv.ESTADO !== 'POR REVISAR') return rej(new Error('Este informe ya se le envió al cliente: no se puede devolver.')); iv.ESTADO = 'DEVUELTO'; iv.DEVOLUCIONES = (iv.DEVOLUCIONES ? iv.DEVOLUCIONES + '\n' : '') + hoyISO() + ' 11:00 ' + us + ': ' + o.motivo; var fv = mockFila(iv.NUMERO); fv.INFORME_DEVUELTO = o.motivo + ' (' + us + ', hoy)'; fv.AVISO_SERVICIO = ''; if (!iv.original.cambio) fv.ETAPA = iv.original.hallazgo ? 'APROBADO' : 'EN TALLER'; return res({ ok: true, numero: iv.NUMERO, tecnico: iv.TECNICO }); }
       if (o.accion === 'iniciarSubida' || o.accion === 'subirParte' || o.accion === 'finSubida') { mockPartes(o).then(res, rej); return; }
@@ -1709,7 +1712,7 @@ function cargarLista() {
       d.innerHTML = '<div class="num">' + o.NUMERO + '</div><div class="info"><div>' + esc(o.NOMBRE) + (o.ACEPTACION ? '<span class="badge">' + (esPapel(o) ? '✓ firmó' : '✓ aceptó') + '</span>' : '') + badgeEtapa(o.ESTADO === 'ANULADA' ? '' : o.ETAPA) + (sinAvisoTec(o) ? '<span class="badge" style="background:#fdeee6;color:#712b13">🔔 falta avisar al técnico</span>' : '') + (sinEnvio(o) ? '<span class="badge" style="background:#eeedfe;color:#3c3489">💬 sin enviar al cliente</span>' : '') + (o.INFORME_DEVUELTO ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">↩️ informe devuelto al técnico</span>' : '') + (o.INFORME_AVANCE && !o.INFORME_DEVUELTO && (o.ETAPA === 'EN TALLER' || o.ETAPA === 'APROBADO') ? '<span class="badge" style="background:#e6f1fb;color:#0c447c">📝 informe en progreso</span>' : '') + (o.GARANTIA_DE ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">🔁 garantía de ' + esc(o.GARANTIA_DE) + '</span>' : '') + (o.OBS_RESP_PEND ? '<span class="badge" style="background:#ede7f6;color:#3c2a6b">💬 respuesta del técnico</span>' : '') + (califPend(o) ? '<span class="badge" style="background:#fff3cd;color:#7a5b00">⭐ sin calificar</span>' : '') + (o.IMPRESA ? '<span class="badge">✓ impresa</span>' : '') + (o.ESTADO === 'ANULADA' ? '<span class="badge">anulada</span>' : '') + '</div><div>' + esc(o.FECHA_HORA) + ' · ' + esc(o.TIPO_VEHICULO) + ' · ' + esc(o.RECIBE) + ' · 👨‍🔧 ' + esc(o.TECNICO || 'sin técnico') + infoEntrega(o) + '</div></div>' +
         '<div class="acc">' + (o.PDF_URL ? '<a href="' + esc(o.PDF_URL) + '" target="_blank">PDF</a>' : '') + (o.CARPETA_URL ? '<a href="' + esc(o.CARPETA_URL) + '" target="_blank">Fotos</a>' : '') +
         '<button data-a="acp">' + (o.ACEPTACION ? 'Quitar aceptación' : (esPapel(o) ? '✓ Firmó' : '✓ Aceptó')) + '</button>' +
-        ((o.ETAPA === 'APROBADO' || o.ETAPA === 'NO APROBADO') && o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avr">📲 Avisar respuesta al técnico</button>' : '') +
+        ((o.ETAPA === 'APROBADO' || o.ETAPA === 'NO APROBADO') && o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avr">📲 Avisar respuesta al técnico</button><button data-a="crr">✏️ Corregir respuesta del cliente</button>' : '') +
         (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && !esPapel(o) ? '<button data-a="reenv">💬 ' + (o.ENVIO_CLIENTE ? 'Reenviar ingreso al cliente' : 'Enviar ingreso al cliente') + '</button>' : '') +
         (o.MOTOR_CHASIS ? '<button data-a="hoja">📋 Hoja de vida</button>' : '') + '<button data-a="tec">👨‍🔧 Técnico</button>' + (o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avt">📲 Avisar técnico</button>' : '') +
         (o.ESTADO !== 'ANULADA' && (['APROBADO', 'NO APROBADO', 'TERMINADO'].indexOf(o.ETAPA) >= 0 || (o.ETAPA === 'EN TALLER' && !o.ETAPA_FECHA)) ? '<button data-a="ent">📦 Aviso de entrega</button>' : '') +
@@ -1724,6 +1727,12 @@ function cargarLista() {
       var bobs = d.querySelector('[data-a=obs]'); if (bobs) bobs.onclick = function () { abrirObs(o); };
       var brv = d.querySelector('[data-a=reenv]');
       if (brv) brv.onclick = function () { abrirReenvio(o); };
+      var crr = d.querySelector('[data-a=crr]');
+      if (crr) crr.onclick = function () {
+        crr.disabled = true; crr.textContent = 'Cargando…';
+        api({ accion: 'informeParaCorregir', numero: o.NUMERO }).then(function (r) { crr.disabled = false; crr.textContent = '✏️ Corregir respuesta del cliente'; abrirRespuesta(r.informe, true); })
+          .catch(function (e) { crr.disabled = false; crr.textContent = '✏️ Corregir respuesta del cliente'; alert(e.message); });
+      };
       var avr = d.querySelector('[data-a=avr]');
       if (avr) avr.onclick = function () {
         var txt = o.AVISO_TECNICO || ('🔧 *Orden No. ' + ordNom(o.NUMERO, o.NOMBRE) + '* – ' + (o.ETAPA === 'NO APROBADO' ? 'el cliente NO autorizó la reparación. No haga trabajos: deje el vehículo armado y listo para entrega.' : 'el cliente ya respondió: revise en la app qué está autorizado (✅) y avance solo con eso.') + '\n\nDetalle en la app › Mis órdenes: ' + appUrl());
@@ -2846,11 +2855,12 @@ $('btnEiTec').onclick = function () {
 $('btnEiListo').onclick = function () { mostrar('mEnviarInf', false); verTab('Informes'); };
 
 /* ---- registrar la respuesta del cliente (ítem por ítem) ---- */
-function abrirRespuesta(inf) {
+function abrirRespuesta(inf, corregir) {
   var it = (inf.datos && inf.datos.items) || [];
-  S.rp = { inf: inf, ap: it.map(function () { return null; }), captura: null };
-  $('rpTitulo').textContent = 'Respuesta del cliente · Orden ' + inf.NUMERO;
-  $('rpSub').textContent = inf.orden.NOMBRE + ' · informe enviado ' + txtDias(diasDesde(inf.FECHA_ENVIO)) + '. Marque lo que el cliente autorizó:';
+  S.rp = { inf: inf, ap: it.map(function (x, k) { return corregir && inf.respuesta ? inf.respuesta[k] === true : null; }), captura: null, corregir: !!corregir };
+  $('rpTitulo').textContent = (corregir ? '✏️ Corregir respuesta del cliente · Orden ' : 'Respuesta del cliente · Orden ') + inf.NUMERO;
+  $('rpSub').textContent = corregir ? inf.orden.NOMBRE + ' · Así quedó registrada la respuesta. Corrija lo que el cliente SÍ autorizó y guarde (queda anotado que se corrigió):' :
+    inf.orden.NOMBRE + ' · informe enviado ' + txtDias(diasDesde(inf.FECHA_ENVIO)) + '. Marque lo que el cliente autorizó:';
   var c = $('rpItems'); c.innerHTML = '';
   var ops = opcionesDe(it), opA = null;
   mostrar('rpOpc', ops.length > 0); $('rpOpc').innerHTML = '';
@@ -2883,18 +2893,19 @@ $('btnRpObsRep').onclick = function () {
 $('btnRpTodo').onclick = function () { S.rp.ap = S.rp.ap.map(function () { return true; }); pintarResp(); };
 $('btnRpNada').onclick = function () { S.rp.ap = S.rp.ap.map(function () { return false; }); pintarResp(); };
 $('btnRpCancelar').onclick = function () { mostrar('mResp', false); };
+var CORR_TEC = '✏️ *CORRECCIÓN: la respuesta anterior quedó mal registrada. Esta es la correcta:*\n\n';
 $('btnRpGuardar').onclick = function () {
   var R = S.rp;
   if (R.ap.some(function (x) { return x === null; })) { $('errRp').textContent = 'Marque ✅ o ❌ en cada ítem.'; return; }
   $('errRp').textContent = ''; var btn = this; btn.disabled = true;
   var etapaPrev = (R.inf.datos && R.inf.datos.cambio) || R.ap.some(function (x) { return x; }) || (R.inf.previos || []).length ? 'APROBADO' : 'NO APROBADO';
-  var paso = R.guardado ? Promise.resolve(R.guardado) : api({ accion: 'respuesta', id: R.inf.ID, aprobados: R.ap, observacion: $('rpObs').value.trim(), avisoTecnico: msgTecRespuesta(R.inf, R.ap, etapaPrev, $('rpObs').value.trim()) }).then(function (r) { R.guardado = r; return r; });
+  var paso = R.guardado ? Promise.resolve(R.guardado) : api({ accion: 'respuesta', id: R.inf.ID, corregir: R.corregir, aprobados: R.ap, observacion: $('rpObs').value.trim(), avisoTecnico: (R.corregir ? CORR_TEC : '') + msgTecRespuesta(R.inf, R.ap, etapaPrev, $('rpObs').value.trim()) }).then(function (r) { R.guardado = r; return r; });
   paso.then(function (r) {
     btn.disabled = false;
     var x = ETQ[r.etapa];
     $('rpFinTxt').style.background = x[1]; $('rpFinTxt').style.color = x[2];
-    $('rpFinTxt').innerHTML = '<b>Orden ' + R.inf.NUMERO + ': ' + x[0] + '</b><br>' + (r.etapa === 'NO APROBADO' ? 'Se anotó el cobro de la revisión (' + fmt(r.valorRevision || S.valorRev) + ').' : 'Total autorizado de la orden: ' + fmt(sumaItems(r.aprobados))) + '<br>Ahora avísele al técnico.';
-    R.msgTec = msgTecRespuesta(R.inf, R.ap, r.etapa, $('rpObs').value.trim());
+    $('rpFinTxt').innerHTML = (R.corregir ? '✏️ Respuesta corregida.<br>' : '') + '<b>Orden ' + R.inf.NUMERO + ': ' + x[0] + '</b><br>' + (r.etapa === 'NO APROBADO' ? 'Se anotó el cobro de la revisión (' + fmt(r.valorRevision || S.valorRev) + ').' : 'Total autorizado de la orden: ' + fmt(sumaItems(r.aprobados))) + '<br>Ahora avísele al técnico.';
+    R.msgTec = (R.corregir ? CORR_TEC : '') + msgTecRespuesta(R.inf, R.ap, r.etapa, $('rpObs').value.trim());
     mostrar('rpForm', false); mostrar('rpFin', true);
   }).catch(function (e) {
     btn.disabled = false;
@@ -2904,7 +2915,7 @@ $('btnRpGuardar').onclick = function () {
 $('btnRpTec').onclick = function () { if (avisarTecnico(S.rp.inf.TECNICO, S.rp.msgTec)) { marcarAvisoTec(S.rp.inf.NUMERO); S.rp.avisado = true; this.textContent = '✓ Aviso abierto en WhatsApp (toque de nuevo si no lo envió)'; } };
 $('btnRpListo').onclick = function () {
   if (!S.rp.avisado && !confirm('Todavía no le ha avisado al técnico la respuesta del cliente. Le quedará un aviso 🔔 en la app hasta que lo haga. ¿Cerrar de todas formas?')) return;
-  mostrar('mResp', false); cargarInformes();
+  mostrar('mResp', false); if (S.rp.corregir) cargarLista(); else cargarInformes();
 };
 
 /* ---- aviso al técnico al crear la orden ---- */
