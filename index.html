@@ -751,6 +751,42 @@
   <button class="btn pri" id="btnAnListo">Listo</button>
 </div></div>
 
+<div id="mShFallo" class="modal oculto"><div class="card">
+  <h3>⚠️ No se pudieron compartir las fotos</h3>
+  <div class="estado-box" style="background:#fff3cd;color:#7a5b00" id="shTxt"></div>
+  <button class="btn pri" id="btnShBajar">⬇️ Descargarlas todas y adjuntarlas en WhatsApp</button>
+  <button class="btn sec" id="btnShOtra">🔁 Intentar compartir otra vez</button>
+  <button class="btn sec peq" id="btnShUna">Enviar de a una (más toques)</button>
+  <div class="nota" id="shDiag" style="margin-top:6px;font-size:12px"></div>
+</div></div>
+
+<div id="mPC" class="modal oculto"><div class="card">
+  <h3 id="pcTitulo">💻 Enviar desde el computador</h3>
+  <div class="estado-box" id="pcPaso" style="background:#e6f1fb;color:#0c447c"></div>
+  <div id="pcInstr" class="oculto" style="font-size:15px;line-height:1.5">
+    <b>Ahora en WhatsApp del computador:</b>
+    <ol style="margin:6px 0 8px;padding-left:20px">
+      <li>Abra el chat del cliente (el paso 1 ya lo abrió con el mensaje).</li>
+      <li>Toque el clip <b>📎</b> (o el <b>+</b>) › <b>Fotos y videos</b>.</li>
+      <li>Vaya a la carpeta <b>Descargas</b>, seleccione <b>todas</b> las fotos de esta orden (clic en la primera y <b>Shift + clic</b> en la última) y toque <b>Abrir</b>.</li>
+      <li>Toque <b>Enviar</b>. Se van todas juntas.</li>
+    </ol>
+    <div class="nota">También puede <b>arrastrarlas</b> desde la carpeta Descargas al chat. Si Chrome pregunta "¿Permitir descargar varios archivos?", toque <b>Permitir</b>.</div>
+  </div>
+  <div id="celInstr" class="oculto" style="font-size:15px;line-height:1.5">
+    <b>Ahora en WhatsApp:</b>
+    <ol style="margin:6px 0 8px;padding-left:20px">
+      <li>Abra el chat del cliente (el paso 1 ya lo abrió con el mensaje).</li>
+      <li>Toque el clip <b>📎</b> › <b>Galería</b>.</li>
+      <li>Arriba cambie a la carpeta <b>Download / Descargas</b>, deje presionada la primera foto y toque las demás de esta orden.</li>
+      <li>Toque <b>Enviar</b>. Se van todas juntas.</li>
+    </ol>
+    <div class="nota">Si Chrome pregunta si permite descargar varios archivos, toque <b>Permitir</b>.</div>
+  </div>
+  <button class="btn pri" id="btnPcListo">✓ Ya las envié</button>
+  <button class="btn sec peq" id="btnPcOtra">Descargarlas otra vez</button>
+</div></div>
+
 <div id="mCod" class="modal oculto"><div class="card">
   <h3 id="cdTitulo">🏷️ Códigos de lo autorizado</h3>
   <div class="nota">Ponga el código que falta o corrija el que está mal. <b>El concepto y el precio no cambian</b> y no se le envía nada al cliente. Si cambia la medida, la referencia o el precio, use <b>🔁 Cambiar un ítem ya autorizado</b>.</div>
@@ -1423,7 +1459,7 @@ $('btnWaChat').onclick = function () {
 };
 /* Grupos para compartir: Chrome deja máximo 10 archivos y ~50 MB por envío. Se empieza con 10 por grupo;
    si un celular rechaza el grupo dos veces, ese celular baja a la mitad (10 → 5 → 2 → 1) y lo recuerda. */
-function maxGrupo() { try { var v = Number(localStorage.getItem('sea_grupoMax2')); return v >= 1 && v <= 10 ? v : 10; } catch (e) { return 10; } }
+function maxGrupo() { try { localStorage.removeItem('sea_grupoMax2'); localStorage.removeItem('sea_grupoMax'); } catch (e) {} return 10; }
 function bajarGrupo() { var m = maxGrupo(), n = m > 5 ? 5 : m > 2 ? 2 : 1; try { localStorage.setItem('sea_grupoMax2', String(n)); localStorage.removeItem('sea_share1'); } catch (e) {} return n; }
 function lotesArchivos(files) {
   var out = [], cur = [], sz = 0, max = maxGrupo();
@@ -1436,6 +1472,29 @@ function lotesArchivos(files) {
   return out;
 }
 function txtGrupos(files) { var n = lotesArchivos(files).length; return n > 1 ? ' Se envían en ' + n + ' grupos: toque el botón ' + n + ' veces y elija el chat del cliente cada vez.' : ''; }
+/* Plan B si el equipo no deja compartir: descargar todo y adjuntarlo en WhatsApp de una vez (instrucciones según computador o celular). */
+function esPC() {
+  try { if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') return !navigator.userAgentData.mobile; } catch (e) {}
+  return !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+function descargarVarios(files, paso, btnId) {
+  var n = files.length, i = 0, lbl = btnId && $(btnId) ? $(btnId).textContent.replace(/ \((grupo|reintentar).*$| ✓$/, '') : '';
+  $('pcTitulo').textContent = (esPC() ? '💻 Enviar ' + n + ' archivos desde el computador' : '📲 Enviar ' + n + ' archivos desde el celular');
+  $('pcPaso').innerHTML = 'Descargando… <b id="pcN">0</b> de ' + n;
+  mostrar('pcInstr', false); mostrar('celInstr', false); mostrar('mShFallo', false); mostrar('mPC', true);
+  (function sig() {
+    if (i >= n) {
+      var pc = esPC();
+      $('pcPaso').innerHTML = '✓ Se descargaron <b>' + n + ' archivos</b> en la carpeta <b>Descargas</b> ' + (pc ? 'del computador.' : 'del celular.');
+      mostrar('pcInstr', pc); mostrar('celInstr', !pc);
+      $('btnPcListo').onclick = function () { mostrar('mPC', false); $(paso).classList.add('ok'); if (btnId) $(btnId).textContent = lbl + ' ✓'; };
+      return;
+    }
+    descargar(files[i]); i++; if ($('pcN')) $('pcN').textContent = i;
+    setTimeout(sig, 350);   // con pausa: Chrome pregunta una sola vez "¿Permitir descargar varios archivos?"
+  })();
+  $('btnPcOtra').onclick = function () { descargarVarios(files, paso, btnId); };
+}
 function compartir(files, texto, paso, btnId) {
   S.colas = S.colas || {};
   var q = S.colas[paso];
@@ -1448,16 +1507,16 @@ function compartir(files, texto, paso, btnId) {
     else rotulo();
   }
   compartirLote(lote, paso, avanzar, function (e) {
-    // el celular rechazó este grupo: la primera vez se reintenta igual; la segunda, grupos más pequeños desde aquí
-    q.fallo++;
-    if (q.fallo === 1) {
-      if (btnId) $(btnId).textContent = q.label + ' (reintentar grupo ' + (q.i + 1) + ' de ' + n + ')';
-      alert('No se pudo enviar el grupo ' + (q.i + 1) + ' de ' + n + ' (' + ((e && e.name) || 'error') + ').\n\nNo se perdió nada: toque otra vez "' + q.label + '" para reintentar este mismo grupo.');
-      return;
-    }
-    var m = bajarGrupo(), hechos = q.lotes.slice(0, q.i).reduce(function (a, l) { return a + l.length; }, 0);
-    q.lotes = lotesArchivos(files.slice(hechos)); q.i = 0; q.fallo = 0; n = q.lotes.length; rotulo();
-    alert('Este celular no deja enviar ' + lote.length + ' archivos juntos. Ahora se envían de a ' + m + '.\n\nToque otra vez "' + q.label + '" (' + n + (n === 1 ? ' vez' : ' veces') + ').');
+    // el celular rechazó el grupo: se ofrece descargar todo lo que falta y adjuntarlo en WhatsApp de una vez
+    var hechos = q.lotes.slice(0, q.i).reduce(function (a, l) { return a + l.length; }, 0), resto = files.slice(hechos);
+    var mb = resto.reduce(function (a, f) { return a + (f.size || 0); }, 0) / 1e6;
+    $('shTxt').innerHTML = (hechos ? 'Ya se enviaron ' + hechos + ' de ' + files.length + '. ' : '') + 'Faltan <b>' + resto.length + ' archivo(s)</b>. No se perdió nada.<br>Lo más rápido: descargarlas y adjuntarlas todas juntas en el chat del cliente.';
+    $('shDiag').textContent = 'Detalle para soporte: ' + ((e && e.name) || 'error') + (e && e.message ? ' – ' + e.message : '') + ' · ' + lote.length + ' archivo(s) en el grupo · ' + mb.toFixed(1) + ' MB · ' + (navigator.userAgent.match(/Android [\d.]+|Chrome\/\d+/g) || []).join(' ');
+    $('btnShBajar').onclick = function () { delete S.colas[paso]; descargarVarios(resto, paso, btnId); };
+    $('btnShOtra').onclick = function () { mostrar('mShFallo', false); };   // el botón queda en el mismo grupo: se toca otra vez
+    $('btnShUna').onclick = function () { q.lotes = resto.map(function (f) { return [f]; }); q.i = 0; n = q.lotes.length; rotulo(); mostrar('mShFallo', false); };
+    if (btnId) $(btnId).textContent = q.label + ' (reintentar' + (n > 1 ? ' grupo ' + (q.i + 1) + ' de ' + n : '') + ')';
+    mostrar('mShFallo', true);
   });
 }
 function compartirLote(files, paso, alTerminar, deAUna) {
@@ -1479,7 +1538,7 @@ function compartirLote(files, paso, alTerminar, deAUna) {
         document.removeEventListener('visibilitychange', vig);
         if (e.name === 'AbortError') return;
         if (salio) return alTerminar();
-        if (files.length > 1 && deAUna) return deAUna(e);   // reintentar el grupo y, si vuelve a fallar, grupos más pequeños
+        if (deAUna) return deAUna(e);   // reintentar el grupo y, si vuelve a fallar, grupos más pequeños
         respaldo('Este equipo no permitió compartir directamente (' + (e.name || 'error') + (files.length > 1 ? ', ' + files.length + ' archivos' : '') + ').\n\nTambién puede abrirlas desde Órdenes › Fotos (carpeta de Drive) y compartirlas desde la app de Drive.');
       });
   } else {
@@ -1710,7 +1769,7 @@ function cargarLista() {
         return;
       }
       d.innerHTML = '<div class="num">' + o.NUMERO + '</div><div class="info"><div>' + esc(o.NOMBRE) + (o.ACEPTACION ? '<span class="badge">' + (esPapel(o) ? '✓ firmó' : '✓ aceptó') + '</span>' : '') + badgeEtapa(o.ESTADO === 'ANULADA' ? '' : o.ETAPA) + (sinAvisoTec(o) ? '<span class="badge" style="background:#fdeee6;color:#712b13">🔔 falta avisar al técnico</span>' : '') + (sinEnvio(o) ? '<span class="badge" style="background:#eeedfe;color:#3c3489">💬 sin enviar al cliente</span>' : '') + (o.INFORME_DEVUELTO ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">↩️ informe devuelto al técnico</span>' : '') + (o.INFORME_AVANCE && !o.INFORME_DEVUELTO && (o.ETAPA === 'EN TALLER' || o.ETAPA === 'APROBADO') ? '<span class="badge" style="background:#e6f1fb;color:#0c447c">📝 informe en progreso</span>' : '') + (o.GARANTIA_DE ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">🔁 garantía de ' + esc(o.GARANTIA_DE) + '</span>' : '') + (o.OBS_RESP_PEND ? '<span class="badge" style="background:#ede7f6;color:#3c2a6b">💬 respuesta del técnico</span>' : '') + (califPend(o) ? '<span class="badge" style="background:#fff3cd;color:#7a5b00">⭐ sin calificar</span>' : '') + (o.IMPRESA ? '<span class="badge">✓ impresa</span>' : '') + (o.ESTADO === 'ANULADA' ? '<span class="badge">anulada</span>' : '') + '</div><div>' + esc(o.FECHA_HORA) + ' · ' + esc(o.TIPO_VEHICULO) + ' · ' + esc(o.RECIBE) + ' · 👨‍🔧 ' + esc(o.TECNICO || 'sin técnico') + infoEntrega(o) + '</div></div>' +
-        '<div class="acc">' + (o.PDF_URL ? '<a href="' + esc(o.PDF_URL) + '" target="_blank">PDF</a>' : '') + (o.CARPETA_URL ? '<a href="' + esc(o.CARPETA_URL) + '" target="_blank">Fotos</a>' : '') +
+        '<div class="acc">' + (o.PDF_URL ? '<a href="' + esc(o.PDF_URL) + '" target="_blank">PDF</a>' : '') + (o.CARPETA_URL ? '<a href="' + esc(o.CARPETA_URL) + '" target="_blank">Fotos</a>' : '') + (o.SALIDA_PDF ? '<a href="' + esc(o.SALIDA_PDF) + '" target="_blank">📄 Salida</a>' : '') +
         '<button data-a="acp">' + (o.ACEPTACION ? 'Quitar aceptación' : (esPapel(o) ? '✓ Firmó' : '✓ Aceptó')) + '</button>' +
         ((o.ETAPA === 'APROBADO' || o.ETAPA === 'NO APROBADO') && o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avr">📲 Avisar respuesta al técnico</button><button data-a="crr">✏️ Corregir respuesta del cliente</button>' : '') +
         (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && !esPapel(o) ? '<button data-a="reenv">💬 ' + (o.ENVIO_CLIENTE ? 'Reenviar ingreso al cliente' : 'Enviar ingreso al cliente') + '</button>' : '') +
@@ -3301,7 +3360,7 @@ function hojaHTML(l) {
       '<div style="margin-top:4px"><b>Motivo:</b> ' + esc(o.MOTIVO) + '</div><div style="margin-top:4px">' + serv + '</div>' +
       (numDe(o.COBRO_PARQUEADERO) ? '<div>🅿️ Parqueadero cobrado: ' + fmt(numDe(o.COBRO_PARQUEADERO)) + '</div>' : '') +
       (o.FECHA_ENTREGA ? '<div style="margin-top:4px">🏁 Entregado ' + esc(o.FECHA_ENTREGA.slice(0, 10)) + ' · ' + (enGarantia(o) ? '<b style="color:#a32d2d">en garantía hasta ' + esc(o.GARANTIA_HASTA) + '</b>' : 'garantía hasta ' + esc(o.GARANTIA_HASTA)) + '</div>' : '') +
-      (o.PDF_URL ? '<div style="margin-top:4px"><a href="' + esc(o.PDF_URL) + '" target="_blank">Ver orden PDF</a></div>' : '') +
+      (o.PDF_URL || o.SALIDA_PDF ? '<div style="margin-top:4px">' + (o.PDF_URL ? '<a href="' + esc(o.PDF_URL) + '" target="_blank">Ver orden PDF</a>' : '') + (o.SALIDA_PDF ? ' · <a href="' + esc(o.SALIDA_PDF) + '" target="_blank">📄 Orden de salida</a>' : '') + '</div>' : '') +
       (o.ESTADO !== 'ANULADA' && S.hjPuedeNuevo ? '<div class="acc" style="margin-top:6px"><button type="button" class="' + (enGarantia(o) ? 'pri' : '') + '" data-gar="' + esc(o.NUMERO) + '">' + (enGarantia(o) ? '🔁 Ingreso por garantía' : '🔁 Nuevo ingreso con estos datos') + '</button></div>' : '') + '</div>';
   }).join('');
 }
