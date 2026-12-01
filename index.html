@@ -558,6 +558,7 @@
   </div>
   <div id="boxPdfListo">
   <button class="btn sec" id="btnDescargarPdf">Descargar PDF</button>
+  <button class="btn sec" id="btnEtiqListo" type="button">🏷️ Imprimir etiquetas de lo que dejó</button>
   <div class="nota">Para imprimir: en el computador abra esta misma app › pestaña “Órdenes” › PDF.</div>
   </div>
   <div class="estado-box oculto" id="boxCorreo"><span id="txtCorreo"></span>
@@ -742,6 +743,17 @@
     <div class="nota">El mensaje le llega a <b>Alexander</b> al WhatsApp de servicio técnico (300 347 9102). Toque el botón verde y después <b>Enviar</b> en WhatsApp.</div>
     <button class="btn wa" id="btnTecServ">📲 Enviar aviso a Alexander por WhatsApp</button></div></div>
   <button class="btn sec peq" id="btnTecServListo">Cerrar</button>
+</div></div>
+
+<div id="mEtiq" class="modal oculto"><div class="card">
+  <h3 id="etTitulo">🏷️ Etiquetas</h3>
+  <div class="nota">Un sticker de 50 × 25 mm por cada cosa que deja el cliente. Desmarque las que no quiera, o agregue otra.</div>
+  <div id="etLista" style="margin:8px 0"></div>
+  <div style="display:flex;gap:6px"><input id="etOtra" type="text" placeholder="Agregar otra (ej.: CASCO ROJO)" style="flex:1"><button class="btn sec peq" id="btnEtAgregar" type="button" style="width:auto;margin:0">+</button></div>
+  <div class="err" id="errEt"></div>
+  <button class="btn pri" id="btnEtImprimir">🖨️ Imprimir</button>
+  <div class="nota" style="margin-top:4px">En la ventana de imprimir: impresora <b>de etiquetas</b>, tamaño <b>50 × 25 mm</b>, márgenes <b>Ninguno</b>, escala <b>100</b>.</div>
+  <button class="btn sec peq" id="btnEtCerrar">Cerrar</button>
 </div></div>
 
 <div id="mReabrir" class="modal oculto"><div class="card">
@@ -1788,7 +1800,7 @@ function cargarLista() {
         ((o.ETAPA === 'TERMINADO' || o.ETAPA === 'LISTO PARA ENTREGA') && o.ESTADO !== 'ANULADA' ? '<button data-a="rea">↩️ Reabrir (no estaba terminada)</button>' : '') +
         ((o.ETAPA === 'APROBADO' || o.ETAPA === 'NO APROBADO') && o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avr">📲 Avisar respuesta al técnico</button><button data-a="crr">✏️ Corregir respuesta del cliente</button>' : '') +
         (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && !esPapel(o) ? '<button data-a="reenv">💬 ' + (o.ENVIO_CLIENTE ? 'Reenviar ingreso al cliente' : 'Enviar ingreso al cliente') + '</button>' : '') +
-        (o.MOTOR_CHASIS ? '<button data-a="hoja">📋 Hoja de vida</button>' : '') + '<button data-a="tec">👨‍🔧 Técnico</button>' + (o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avt">📲 Avisar técnico</button>' : '') +
+        (o.MOTOR_CHASIS ? '<button data-a="hoja">📋 Hoja de vida</button>' : '') + (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && o.ETAPA !== 'TURNO' ? '<button data-a="etq">🏷️ Etiquetas</button>' : '') + '<button data-a="tec">👨‍🔧 Técnico</button>' + (o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avt">📲 Avisar técnico</button>' : '') +
         (o.ESTADO !== 'ANULADA' && (['APROBADO', 'NO APROBADO', 'TERMINADO'].indexOf(o.ETAPA) >= 0 || (o.ETAPA === 'EN TALLER' && !o.ETAPA_FECHA)) ? '<button data-a="ent">📦 Aviso de entrega</button>' : '') +
         (o.ESTADO !== 'ANULADA' && o.ETAPA === 'LISTO PARA ENTREGA' ? '<button data-a="ent">💬 Reenviar aviso</button><button data-a="fin">🏁 Entregado</button>' : '') +
         (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'TURNO' ? '<button data-a="addf">📷 Agregar fotos del ingreso' + (Number(o.NUM_ARCHIVOS) ? ' (' + o.NUM_ARCHIVOS + ')' : ' (sin fotos)') + '</button>' : '') +
@@ -1814,6 +1826,8 @@ function cargarLista() {
         var txt = o.AVISO_TECNICO || ('🔧 *Orden No. ' + ordNom(o.NUMERO, o.NOMBRE) + '* – ' + (o.ETAPA === 'NO APROBADO' ? 'el cliente NO autorizó la reparación. No haga trabajos: deje el vehículo armado y listo para entrega.' : 'el cliente ya respondió: revise en la app qué está autorizado (✅) y avance solo con eso.') + '\n\nDetalle en la app › Mis órdenes: ' + appUrl());
         if (avisarTecnico(o.TECNICO, txt)) { marcarAvisoTec(o.NUMERO); setTimeout(cargarLista, 800); }
       };
+      var be = d.querySelector('[data-a=etq]');
+      if (be) be.onclick = function () { abrirEtiquetas({ numero: o.NUMERO, nombre: o.NOMBRE, elementos: o.ELEMENTOS, vehiculo: [o.TIPO_VEHICULO, o.MODELO, o.COLOR].filter(Boolean).join(' '), fecha: o.FECHA_HORA || o.FECHA }); };
       var bh = d.querySelector('[data-a=hoja]');
       if (bh) bh.onclick = function () { abrirHoja(o.MOTOR_CHASIS); };
       var be = d.querySelector('[data-a=ent]'), bf = d.querySelector('[data-a=fin]');
@@ -2701,6 +2715,55 @@ function cerrarDevolver() { mostrar('mDev', false); verTab('Informes'); }
 $('btnMdAvisar').onclick = function () { if (avisarTecnico(S.dev.inf.TECNICO, msgTecDevuelto(S.dev.inf, S.dev.motivo))) cerrarDevolver(); };
 $('btnMdNo').onclick = cerrarDevolver;
 $('btnRevDevolver').onclick = function () { abrirDevolver(S.rev.inf); };
+/* ---- Etiquetas 50x25 mm para lo que deja el cliente (impresora de etiquetas desde Chrome) ---- */
+function partesElementos(txt) {
+  return String(txt || '').split(/\s*(?:,|;|\n|\+|\s+y\s+)\s*/i).map(function (x) { return x.trim(); })
+    .filter(function (x) { return x && !/^(ninguno|nada|n\/a|no)$/i.test(x); });
+}
+function abrirEtiquetas(d) {
+  S.et = { d: d, l: partesElementos(d.elementos).map(function (x) { return { t: x.toUpperCase(), on: true }; }) };
+  S.et.l.unshift({ t: 'VEHÍCULO' + (d.vehiculo ? ': ' + d.vehiculo.toUpperCase() : ''), on: true, veh: true });
+  $('etTitulo').textContent = '🏷️ Etiquetas · Orden ' + d.numero; $('etOtra').value = ''; $('errEt').textContent = '';
+  pintarEtiq(); mostrar('mEtiq', true);
+}
+function pintarEtiq() {
+  var c = $('etLista'); c.innerHTML = '';
+  S.et.l.forEach(function (e) {
+    var lb = document.createElement('label'); lb.style.cssText = 'display:flex;gap:8px;align-items:center;font-weight:600;margin:5px 0';
+    lb.innerHTML = '<input type="checkbox" style="width:22px;height:22px;flex:0 0 auto"' + (e.on ? ' checked' : '') + '><span>' + esc(e.t) + '</span>';
+    lb.querySelector('input').onchange = function () { e.on = this.checked; };
+    c.appendChild(lb);
+  });
+  if (S.et.l.length === 1) c.insertAdjacentHTML('beforeend', '<div class="nota">En el ingreso no se anotó nada que deje el cliente. Agréguelo abajo si hace falta.</div>');
+}
+$('btnEtiqListo').onclick = function () { var P = S.ultima || {}, dd = P.datos || {}; abrirEtiquetas({ numero: P.numero, nombre: dd.nombre, elementos: dd.elementos, vehiculo: [dd.tipo, dd.modelo, dd.color].filter(Boolean).join(' '), fecha: new Date().toISOString().slice(0, 10) }); };
+$('btnEtAgregar').onclick = function () { var v = $('etOtra').value.trim(); if (!v) return; S.et.l.push({ t: v.toUpperCase(), on: true }); $('etOtra').value = ''; pintarEtiq(); };
+$('etOtra').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('btnEtAgregar').click(); } };
+$('btnEtCerrar').onclick = function () { mostrar('mEtiq', false); };
+function htmlEtiquetas(d, lista) {
+  var f = String(d.fecha || '').slice(0, 10).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1'), nom = String(d.nombre || '').toUpperCase();
+  var et = lista.map(function (e) {
+    return '<div class="et"><div class="top"><span class="sea">SEA · ORDEN</span><span class="num">' + esc(String(d.numero)) + '</span></div>' +
+      '<div class="cosa' + (e.t.length > 22 ? ' chica' : '') + '">' + esc(e.t) + '</div>' +
+      '<div class="pie"><span class="nom">' + esc(nom) + '</span><span>' + esc(f) + '</span></div></div>';
+  }).join('');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiquetas orden ' + esc(String(d.numero)) + '</title><style>' +
+    '@page{size:50mm 25mm;margin:0}*{box-sizing:border-box;margin:0;padding:0}html,body{width:50mm;font-family:Arial,Helvetica,sans-serif;color:#000}' +
+    '.et{width:50mm;height:25mm;padding:1.2mm 1.8mm;overflow:hidden;page-break-after:always;break-after:page;display:flex;flex-direction:column;justify-content:space-between}' +
+    '.et:last-child{page-break-after:auto;break-after:auto}' +
+    '.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:.3mm solid #000;padding-bottom:.4mm}' +
+    '.sea{font-size:6.5pt;font-weight:bold}.num{font-size:15pt;font-weight:900;line-height:1}' +
+    '.cosa{font-size:10.5pt;font-weight:900;line-height:1.05;text-align:center;max-height:9.5mm;overflow:hidden}.cosa.chica{font-size:8pt}' +
+    '.pie{display:flex;justify-content:space-between;gap:1mm;font-size:6pt}.nom{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:34mm}' +
+    '</style></head><body>' + et + '<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>';
+}
+$('btnEtImprimir').onclick = function () {
+  var l = S.et.l.filter(function (e) { return e.on; });
+  if (!l.length) { $('errEt').textContent = 'Marque al menos una etiqueta.'; return; }
+  var w = window.open('', '_blank');
+  if (!w) { $('errEt').textContent = 'Chrome bloqueó la ventana: permita ventanas emergentes para esta página.'; return; }
+  w.document.open(); w.document.write(htmlEtiquetas(S.et.d, l)); w.document.close();
+};
 function abrirReabrir(o) {
   S.ra = { o: o };
   $('raTitulo').textContent = '↩️ Reabrir orden ' + o.NUMERO; $('raMotivo').value = ''; $('errRa').textContent = '';
