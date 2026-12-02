@@ -827,7 +827,7 @@
     <button class="btn wa peq" id="btnEiWa">Abrir WhatsApp del cliente</button></div></div>
   <div class="nota oculto" id="eiPapel">Cliente sin WhatsApp: llámelo y léale el informe (o envíelo por SMS). Luego registre su respuesta.</div>
   <div class="paso" id="eiPasoFotos"><div class="n" id="e2">2</div><div><b>Enviar las fotos del informe</b><div class="nota" id="eiFotosTxt"></div>
-    <button class="btn wa peq" id="btnEiFotos">Compartir fotos</button></div></div>
+    <button class="btn wa peq" id="btnEiFotos">Compartir fotos</button><button class="btn sec peq oculto" id="btnEiReintentar" style="margin-top:6px">🔄 Reintentar traer las fotos</button></div></div>
   <div class="paso" id="eiPasoResp"><div class="n" id="e3">3</div><div><b>Cuando el cliente responda</b><div class="nota">Informes › Esperando respuesta › ✅ Registrar respuesta: marque qué autorizó. Ahí mismo le avisa al técnico.</div></div></div>
   <div class="paso oculto" id="eiPasoSigue"><div class="n" id="e4">3</div><div><b>Avisar al técnico que siga</b><div class="nota">El informe no tenía ítems por autorizar: la orden quedó 🟢 Aprobado.</div>
     <button class="btn wa peq" id="btnEiTec">Avisar al técnico</button></div></div>
@@ -1917,7 +1917,10 @@ function prepCompartir(f) {
   // todo lo demás se intenta abrir como foto: si abre, sale un JPEG limpio; si es una foto que no abre (dañada), se deja por fuera
   return comprimir(f).then(function (g) {
     if (g !== f) return new File([g], base + '.jpg', { type: 'image/jpeg' });
-    return esImg ? null : f;
+    // el celular no la pudo abrir para pasarla a JPEG (p. ej. HEIC): se manda tal cual, con nombre limpio
+    if (!esImg) return f;
+    var ext = (nom.match(/\.(\w+)$/) || [, 'jpg'])[1].toLowerCase();
+    return new File([f], base + '.' + ext, { type: f.type || 'image/jpeg' });
   });
 }
 function b64aFile(f) { var bin = atob(f.b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], f.nombre, { type: f.mime || 'image/jpeg' }); }
@@ -2990,40 +2993,46 @@ function abrirEnviarInf(inf, txt, d, etapa) {
   ['e1', 'e2', 'e3', 'e4'].forEach(function (x) { $(x).classList.remove('ok'); });
   mostrar('eiPasoWa', !papel); mostrar('eiPapel', papel);
   mostrar('eiPasoResp', etapa !== 'APROBADO'); mostrar('eiPasoSigue', etapa === 'APROBADO');
-  mostrar('eiPasoFotos', inf.numFotos > 0);
-  if (inf.numFotos > 0) {
-    $('btnEiFotos').disabled = true; $('eiFotosTxt').textContent = 'Preparando ' + inf.numFotos + ' foto(s)…';
-    traerFotosInforme(inf, function (files, fallas) {
-      S.ei.files = files;
-      $('btnEiFotos').disabled = !files.length;
-      $('eiFotosTxt').textContent = files.length ? files.length + ' foto(s) listas. En WhatsApp elija el chat del cliente.' + txtGrupos(files) + (fallas ? ' (' + fallas + ' archivo(s) muy pesados o que no se pudieron traer: están en la carpeta de la orden, Órdenes › Fotos.)' : '')
-        : 'No se pudieron traer las fotos. Revise la conexión y vuelva a abrir, o envíelas desde la carpeta de la orden (Órdenes › Fotos).';
-    });
-  }
+  mostrar('eiPasoFotos', inf.numFotos > 0); mostrar('btnEiReintentar', false);
+  if (inf.numFotos > 0) cargarFotosEi();
   mostrar('mEnviarInf', true);
 }
+function cargarFotosEi() {
+  var inf = S.ei.inf;
+  {
+    $('btnEiFotos').disabled = true; $('eiFotosTxt').textContent = 'Preparando ' + inf.numFotos + ' foto(s)…';
+    traerFotosInforme(inf, function (files, fallas, error) {
+      S.ei.files = files;
+      $('btnEiFotos').disabled = !files.length;
+      mostrar('btnEiReintentar', !files.length);
+      $('eiFotosTxt').textContent = files.length ? files.length + ' foto(s) listas. En WhatsApp elija el chat del cliente.' + txtGrupos(files) + (fallas ? ' (' + fallas + ' archivo(s) muy pesados o que no se pudieron traer: están en la carpeta de la orden, Órdenes › Fotos.)' : '')
+        : 'No se pudieron traer las fotos. Toque 🔄 Reintentar. Si sigue igual, envíelas desde Órdenes › Fotos.' + (error ? ' (Detalle: ' + error + ')' : '');
+    });
+  }
+}
+$('btnEiReintentar').onclick = function () { mostrar('btnEiReintentar', false); cargarFotosEi(); };
 /* trae n archivos de a 3 al tiempo (más rápido que de a uno, sin saturar Apps Script); conserva el orden.
    pedir(k) devuelve una promesa con un File o null (archivo muy pesado). Cada archivo tiene un reintento. */
 function traerVarios(n, pedir, alAvanzar) {
-  var res = new Array(n), sig = 0, hechos = 0, fallas = 0, PARALELO = 3;
+  var res = new Array(n), sig = 0, hechos = 0, fallas = 0, ultErr = '', PARALELO = 3;
   return new Promise(function (fin) {
     if (!n) return fin({ files: [], fallas: 0 });
     function trabajador() {
       if (sig >= n) return Promise.resolve();
       var k = sig++;
       return pedir(k).catch(function () { return new Promise(function (ok) { setTimeout(ok, 800); }).then(function () { return pedir(k); }); })
-        .then(function (f) { res[k] = f || null; if (!f) fallas++; }, function () { res[k] = null; fallas++; })
+        .then(function (f) { res[k] = f || null; if (!f) fallas++; }, function (e) { res[k] = null; fallas++; ultErr = (e && e.message) || String(e); })
         .then(function () { hechos++; if (alAvanzar) alAvanzar(hechos, n); return trabajador(); });
     }
     var ts = []; for (var t = 0; t < Math.min(PARALELO, n); t++) ts.push(trabajador());
-    Promise.all(ts).then(function () { fin({ files: res.filter(Boolean), res: res, fallas: fallas }); });
+    Promise.all(ts).then(function () { fin({ files: res.filter(Boolean), res: res, fallas: fallas, error: ultErr }); });
   });
 }
 /* trae las fotos del informe de a una (con un reintento cada una): con muchas fotos, traerlas todas juntas fallaba ("Failed to fetch") */
 function traerFotosInforme(inf, fin) {
   traerVarios(inf.numFotos || 0, function (k) {
     return api({ accion: 'fotosInforme', id: inf.ID, k: k }).then(function (r) { return r.grande ? null : r.foto ? b64aFile(r.foto) : (r.fotos && r.fotos[k]) ? b64aFile(r.fotos[k]) : null; }).then(prepCompartir);
-  }, function (h, n) { $('eiFotosTxt').textContent = 'Preparando fotos: ' + h + ' de ' + n + '…'; }).then(function (r) { fin(r.files, r.fallas); });
+  }, function (h, n) { $('eiFotosTxt').textContent = 'Preparando fotos: ' + h + ' de ' + n + '…'; }).then(function (r) { fin(r.files, r.fallas, r.error); });
 }
 $('btnEiWa').onclick = function () { $('e1').classList.add('ok'); waA(S.ei.inf.orden.TELEFONO, S.ei.txt); };
 $('btnEiFotos').onclick = function () { if (S.ei.files && S.ei.files.length) compartir(S.ei.files, '', 'e2', 'btnEiFotos'); };
