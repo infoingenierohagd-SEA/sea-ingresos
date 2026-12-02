@@ -1554,14 +1554,19 @@ function compartirLote(files, paso, alTerminar, deAUna) {
       (navigator.brave || !(navigator.canShare) ? '\n\nPara enviarlo directo a WhatsApp sin descargar, abra la app en Google Chrome.' : ''));
     alTerminar();
   }
+  // Un compartir anterior que WhatsApp todavía no termina de recibir (pasa en el computador lento): no es un error, hay que esperar.
+  if (S.shareEnCurso && Date.now() - S.shareEnCurso < 45000) return esperarShare();
   if (navigator.canShare && navigator.canShare(data)) {
     // Algunos celulares devuelven error aunque WhatsApp sí recibió las fotos. Si mientras tanto la app quedó
     // en segundo plano (se abrió WhatsApp), se toma como enviado para no repetir el grupo ni partirlo.
     var salio = false, vig = function () { if (document.visibilityState === 'hidden') salio = true; };
     document.addEventListener('visibilitychange', vig);
-    navigator.share(data).then(function () { document.removeEventListener('visibilitychange', vig); alTerminar(); })
+    var antes = S.shareEnCurso || 0; S.shareEnCurso = Date.now();
+    navigator.share(data).then(function () { S.shareEnCurso = 0; document.removeEventListener('visibilitychange', vig); alTerminar(); })
       .catch(function (e) {
         document.removeEventListener('visibilitychange', vig);
+        if (e.name === 'InvalidStateError') { S.shareEnCurso = antes; return esperarShare(); }   // el anterior sigue en curso: este no cuenta
+        S.shareEnCurso = 0;
         if (e.name === 'AbortError') return;
         if (salio) return alTerminar();
         if (deAUna) return deAUna(e);   // reintentar el grupo y, si vuelve a fallar, grupos más pequeños
@@ -1573,6 +1578,13 @@ function compartirLote(files, paso, alTerminar, deAUna) {
 }
 $('btnWaFotos').onclick = function () { compartir(S.ultima.files, 'Fotos del ingreso - Orden No. ' + S.ultima.numero + ' - SEA', 'p2', 'btnWaFotos'); };
 $('btnWaPdf').onclick = function () { compartir([S.ultima.pdfCliente || S.ultima.pdf], 'Orden de ingreso No. ' + S.ultima.numero + ' - SEA', 'p3'); };
+/* aviso suave (sin ventana de error) cuando WhatsApp todavía está recibiendo lo anterior */
+function esperarShare() {
+  var t = $('toastShare');
+  if (!t) { t = document.createElement('div'); t.id = 'toastShare'; t.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;max-width:92%;background:#fff3cd;color:#5a4300;border:2px solid #f0c36d;border-radius:12px;padding:12px 14px;font-size:15px;box-shadow:0 4px 18px rgba(0,0,0,.25);text-align:center'; document.body.appendChild(t); }
+  t.innerHTML = '⏳ <b>WhatsApp todavía está recibiendo lo que mandó antes.</b><br>Termine de enviarlo en WhatsApp (o cierre esa ventana si quedó abierta), espere unos segundos y toque otra vez. No se perdió nada.';
+  t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 9000);
+}
 function descargar(f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
 /* Captura del ACEPTO: se sube a la carpeta privada de la orden y marca la aceptación */
 var aceptoDestino = null;
