@@ -470,6 +470,7 @@
       <div id="boxTipoInf">
         <label style="margin-top:10px">Tipo de informe</label>
         <div class="seg" id="segTipoInf"><button data-v="mantenimiento" class="on">Mantenimiento</button><button data-v="servicio">Servicio / reparación</button></div>
+        <div class="nota oculto" id="infHallMant">🧰 Si el cliente pidió un <b>mantenimiento general</b> adicional, escoja <b>Mantenimiento</b>: sale la lista de chequeo completa. Para un repuesto o arreglo puntual, deje <b>Servicio / reparación</b>.</div>
       </div>
     </div>
     <div class="card" id="cardMant">
@@ -2331,8 +2332,10 @@ function abrirFormInf(o, hallazgo, prev, cambio) {   // prev = informe devuelto:
   var pd = prev ? JSON.parse(JSON.stringify(prev.datos || {})) : null;
   cambio = !!cambio || !!(pd && pd.cambio);   // cambio de un ítem ya autorizado (otra medida/referencia): va como hallazgo
   if (cambio) hallazgo = true;
-  var soloServ = hallazgo || esRepuesto(o.TIPO_VEHICULO);   // repuestos (batería, cargador…): sin componentes, solo informe de servicio
-  S.inf = { orden: o, hallazgo: hallazgo, tipo: soloServ ? 'servicio' : ((pd && pd.tipo) || 'mantenimiento'), comps: compsCompletos(pd ? pd.componentes : []),
+  // repuestos (batería, cargador…) y cambios de ítem: sin componentes, solo servicio.
+  // Un hallazgo puede ser un MANTENIMIENTO GENERAL adicional: ahí sí lleva la lista de chequeo completa.
+  var soloServ = cambio || esRepuesto(o.TIPO_VEHICULO);
+  S.inf = { orden: o, hallazgo: hallazgo, tipo: soloServ ? 'servicio' : ((pd && pd.tipo) || (hallazgo ? 'servicio' : 'mantenimiento')), comps: compsCompletos(pd ? pd.componentes : []),
     items: itemsIniciales(o, hallazgo, prev), fotos: [], proc: null, corrige: !!prev && prev.ESTADO === 'DEVUELTO', fotosPrev: prev ? Number(prev.numFotos || 0) : 0,
     borId: prev ? prev.ID : null, dirty: false, cambio: cambio, reemplaza: cambio && pd ? (pd.reemplaza || []) : [] };
   var enProg = !!prev && prev.ESTADO === 'BORRADOR';
@@ -2400,7 +2403,8 @@ function itemsIniciales(o, hallazgo, prev) {   // el primer informe (no hallazgo
 function aplicarTipoInf() {
   var mant = S.inf.tipo === 'mantenimiento';
   mostrar('cardMant', mant);
-  $('lblInfDesc').textContent = S.inf.cambio ? 'Por qué hay que cambiarlo (qué encontró al instalarlo) *' : S.inf.hallazgo ? 'Hallazgo nuevo: qué encontró y qué hay que hacer *' : (mant ? 'Trabajos realizados / comentarios / observaciones *' : 'Descripción del proceso, hallazgos y observaciones *');
+  mostrar('infHallMant', !!S.inf.hallazgo && !S.inf.cambio);
+  $('lblInfDesc').textContent = S.inf.cambio ? 'Por qué hay que cambiarlo (qué encontró al instalarlo) *' : S.inf.hallazgo ? (mant ? 'Mantenimiento adicional: trabajos a realizar / comentarios / observaciones *' : 'Hallazgo nuevo: qué encontró y qué hay que hacer *') : (mant ? 'Trabajos realizados / comentarios / observaciones *' : 'Descripción del proceso, hallazgos y observaciones *');
 }
 $('segTipoInf').querySelectorAll('button').forEach(function (b) {
   b.onclick = function () { $('segTipoInf').querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); S.inf.tipo = b.dataset.v; aplicarTipoInf(); };
@@ -2683,7 +2687,7 @@ function mensajeCambio(inf, dt) {
 function mensajeInforme(inf, dt) {
   if (dt && dt.cambio) return mensajeCambio(inf, dt);
   var o = inf.orden || {}, mant = dt.tipo === 'mantenimiento', L = [];
-  L.push('🔧 *' + (dt.hallazgo ? 'Informe de servicio – hallazgo adicional' : (mant ? 'Informe de mantenimiento' : 'Informe de servicio')) + '* – SEA', '');
+  L.push('🔧 *' + (dt.hallazgo ? (mant ? 'Informe de mantenimiento general (adicional)' : 'Informe de servicio – hallazgo adicional') : (mant ? 'Informe de mantenimiento' : 'Informe de servicio')) + '* – SEA', '');
   L.push('🔹 Orden No. ' + inf.NUMERO);
   L.push('🔹 Cliente: ' + (o.NOMBRE || ''));
   L.push('🔹 Vehículo: ' + [o.TIPO_VEHICULO, o.MODELO, o.COLOR].filter(Boolean).join(' '));
@@ -2700,7 +2704,7 @@ function mensajeInforme(inf, dt) {
       else { gr = null; if (c.grupo) L.push(''); L.push(lin); }
     });
   }
-  if (dt.descripcion) L.push('', '*' + (dt.hallazgo ? 'Hallazgo' : (mant ? 'Trabajos realizados / comentarios / observaciones' : 'Descripción del proceso, hallazgos y observaciones')) + '*', dt.descripcion);
+  if (dt.descripcion) L.push('', '*' + (dt.hallazgo && !mant ? 'Hallazgo' : (mant ? 'Trabajos realizados / comentarios / observaciones' : 'Descripción del proceso, hallazgos y observaciones')) + '*', dt.descripcion);
   if (dt.observaciones) L.push('', '*Observaciones*', dt.observaciones);   // informes viejos
   var prev = inf.previos || [], items = dt.items || [];
   if (prev.length || items.length) {
@@ -2870,7 +2874,7 @@ function abrirRevision(inf) {
   $('segRevTipo').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === dt.tipo); });
   $('segRevTipo').querySelector('[data-v=mantenimiento]').disabled = esRepuesto(inf.orden.TIPO_VEHICULO);
   $('revDesc').value = [dt.descripcion, dt.observaciones].filter(Boolean).join('\n\n'); dt.observaciones = ''; $('errRev').textContent = '';
-  $('lblRevDesc').textContent = dt.cambio ? '🔁 Cambio de ítem autorizado – por qué hay que cambiarlo *' : dt.hallazgo ? 'Hallazgo: qué encontró y qué hay que hacer *' : (dt.tipo === 'mantenimiento' ? 'Trabajos realizados / comentarios / observaciones *' : 'Descripción del proceso, hallazgos y observaciones *');
+  $('lblRevDesc').textContent = dt.cambio ? '🔁 Cambio de ítem autorizado – por qué hay que cambiarlo *' : dt.hallazgo && dt.tipo !== 'mantenimiento' ? 'Hallazgo: qué encontró y qué hay que hacer *' : (dt.tipo === 'mantenimiento' ? 'Trabajos realizados / comentarios / observaciones *' : 'Descripción del proceso, hallazgos y observaciones *');
   pintarComponentes($('revComps'), dt.componentes, revCambio);
   pintarItems($('revItems'), dt.items, revCambio);
   var prev = previosVigentes(inf, dt);
