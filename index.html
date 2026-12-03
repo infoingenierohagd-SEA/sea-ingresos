@@ -873,12 +873,29 @@ function mostrar(id, si) { $(id).classList.toggle('oculto', !si); }
 
 /* ---------- comunicación con el servidor ---------- */
 var mock = { ultimo: 5004, filas: [] };
-function api(obj) {
+function toast(msg) {
+  var t = $('toastOk');
+  if (!t) { t = document.createElement('div'); t.id = 'toastOk'; t.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;max-width:92%;background:#e8f5e1;color:#1f4d12;border:2px solid #7cb65a;border-radius:12px;padding:12px 14px;font-size:15px;box-shadow:0 4px 18px rgba(0,0,0,.25);text-align:center'; document.body.appendChild(t); }
+  t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 4000);
+}
+function api(obj, ms) {   // ms: tiempo máximo de espera (si Google no contesta, avisa en vez de quedarse congelado)
   obj.pin = S.pin || obj.pin;
-  if (DEMO) return mockApi(obj);
-  return fetch(API_URL, { method: 'POST', body: JSON.stringify(obj), redirect: 'follow' })
-    .then(function (r) { if (!r.ok) throw new Error('Error de red (' + r.status + ')'); return r.json(); })
-    .then(function (j) { if (!j.ok) throw new Error(j.error || 'Error'); return j; });
+  var pr = DEMO ? mockApi(obj) : null, ctl = null, t = null;
+  if (!pr) {
+    if (ms && window.AbortController) { ctl = new AbortController(); t = setTimeout(function () { ctl.abort(); }, ms); }
+    pr = fetch(API_URL, { method: 'POST', body: JSON.stringify(obj), redirect: 'follow', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error('Error de red (' + r.status + ')'); return r.json(); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'Error'); return j; });
+  }
+  if (!ms) return pr;
+  var limite = new Promise(function (ok, no) { setTimeout(function () { no(new Error('TIEMPO')); }, ms + 500); });
+  return Promise.race([pr, limite]).then(function (j) { clearTimeout(t); return j; }, function (e) {
+    clearTimeout(t);
+    if (e && (e.name === 'AbortError' || e.message === 'TIEMPO')) throw new Error('Google no respondió a tiempo (conexión lenta). Toque de nuevo el botón: no se pierde nada.');
+    if (e && /failed to fetch|networkerror|load failed/i.test(e.message || '')) throw new Error('Se cortó la conexión. Revise el internet y toque de nuevo el botón.');
+    throw e;
+  });
 }
 function mockPartes(o) {   // modo prueba: simula la subida por partes y registra el archivo al final
   return new Promise(function (res) {
@@ -3372,10 +3389,13 @@ $('btnCalNo').onclick = function () { mostrar('mCal', false); };
 $('btnCalOk').onclick = function () {
   var r = S.cal, campos = {}, b = this;
   r.v.forEach(function (v, i) { campos[i] = v; });
-  b.disabled = true; $('errCal').textContent = '';
-  api({ accion: 'calificar', numero: r.numero, campos: campos, obs: $('calObs').value.trim() }).then(function (x) {
-    b.disabled = false; mostrar('mCal', false); cargarLista();
-  }).catch(function (e) { b.disabled = false; $('errCal').textContent = e.message; });
+  if (b.disabled) return;
+  b.disabled = true; b.textContent = '⏳ Guardando…'; $('errCal').textContent = '';
+  function listo() { b.disabled = false; b.textContent = '💾 Guardar calificación'; }
+  api({ accion: 'calificar', numero: r.numero, campos: campos, obs: $('calObs').value.trim() }, 30000).then(function (x) {
+    listo(); mostrar('mCal', false); toast('✅ Calificación guardada · orden ' + r.numero + ' · ' + (x.total === null ? 'incompleta' : x.total + '/100'));
+    try { cargarLista(); } catch (e) {}
+  }).catch(function (e) { listo(); $('errCal').textContent = '⚠️ ' + e.message; $('errCal').scrollIntoView({ block: 'nearest' }); });
 };
 
 /* =================== ASIGNAR TÉCNICO (y avisarle de una vez) =================== */
