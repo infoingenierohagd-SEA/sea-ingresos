@@ -715,6 +715,7 @@
   <input id="calObs" type="text" placeholder="Ej. tuvo que repetir la purga de frenos">
   <div class="nota" id="calPor"></div>
   <div id="errCal" class="err"></div>
+  <button class="btn sec oculto" id="btnCalCargar" type="button">🔄 Volver a cargar</button>
   <button class="btn pri" id="btnCalOk">💾 Guardar calificación</button>
   <button class="btn sec peq" id="btnCalNo">Cancelar</button>
 </div></div>
@@ -878,6 +879,18 @@ function toast(msg) {
   if (!t) { t = document.createElement('div'); t.id = 'toastOk'; t.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;max-width:92%;background:#e8f5e1;color:#1f4d12;border:2px solid #7cb65a;border-radius:12px;padding:12px 14px;font-size:15px;box-shadow:0 4px 18px rgba(0,0,0,.25);text-align:center'; document.body.appendChild(t); }
   t.textContent = msg; t.style.display = 'block';
   clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 4000);
+}
+/* para consultas y guardados que se pueden repetir sin riesgo: si se cae la conexión o Google no responde, reintenta solo (hasta 2 veces) */
+function apiReintento(obj, ms, alReintentar) {
+  var n = 0;
+  function va() {
+    return api(obj, ms).catch(function (e) {
+      if (n >= 2 || !/conexión|a tiempo/i.test(e.message || '')) throw e;
+      n++; if (alReintentar) alReintentar(n);
+      return new Promise(function (ok) { setTimeout(ok, 1500 * n); }).then(va);
+    });
+  }
+  return va();
 }
 function api(obj, ms) {   // ms: tiempo máximo de espera (si Google no contesta, avisa en vez de quedarse congelado)
   obj.pin = S.pin || obj.pin;
@@ -3347,8 +3360,12 @@ function abrirCalificar(o) {
   $('calTitulo').textContent = '⭐ Calificación · Orden ' + o.NUMERO;
   $('calSub').textContent = (o.TECNICO || '') + ' · ' + o.NOMBRE + ' · ' + [o.TIPO_VEHICULO, o.MODELO].filter(Boolean).join(' ');
   mostrar('mCal', true);
-  api({ accion: 'datosCalificacion', numero: o.NUMERO }).then(function (r) {
+  S.cal = null; S.calNum = o.NUMERO; S.calOrden = o;
+  $('btnCalOk').disabled = true; mostrar('btnCalCargar', false);
+  apiReintento({ accion: 'datosCalificacion', numero: o.NUMERO }, 30000, function (n) { $('calFilas').innerHTML = '<div class="nota">La conexión está lenta, intentando otra vez (' + n + ')…</div>'; }).then(function (r) {
+    if (String(S.calNum) !== String(o.NUMERO)) return;   // ya abrió otra orden
     S.cal = r; var c = r.calif;
+    $('btnCalOk').disabled = false;
     S.cal.v = r.criterios.map(function (cr, i) {
       if (c && c.c && c.c[i] !== null && c.c[i] !== undefined) return Number(c.c[i]);
       if (i === 1 && r.sugerencia && r.sugerencia.puntos !== null) return r.sugerencia.puntos;
@@ -3358,8 +3375,12 @@ function abrirCalificar(o) {
     $('calObs').value = (c && c.obs) || '';
     $('calPor').innerHTML = c && c.por && c.por.length ? 'Calificó: ' + c.por.map(function (x) { return '<b>' + esc(x.u) + '</b> ' + esc(String(x.f).slice(5, 16)) + (x.campos && x.campos.length && x.campos.length < 6 ? ' (' + x.campos.map(function (i) { return r.criterios[i][0].split(' ')[0]; }).join(', ') + ')' : ''); }).join(' · ') : 'Aún nadie la ha calificado. Los valores vienen en el máximo (el informe, sugerido): ajuste lo que corresponda.';
     pintarCal();
-  }).catch(function (e) { $('calFilas').innerHTML = ''; $('errCal').textContent = e.message; });
+  }).catch(function (e) {
+    if (String(S.calNum) !== String(o.NUMERO)) return;
+    $('calFilas').innerHTML = ''; $('errCal').textContent = '⚠️ No se pudo cargar la calificación: ' + e.message; mostrar('btnCalCargar', true);
+  });
 }
+$('btnCalCargar').onclick = function () { if (S.calOrden) abrirCalificar(S.calOrden); };
 function nomMes(m) { var n = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][Number(String(m).slice(5, 7)) - 1]; return n || m; }
 function descPts(pts) { return Math.round((S.cal.comMax || 0) * pts / 100); }
 function pintarCal() {
@@ -3388,11 +3409,12 @@ function pintarCal() {
 $('btnCalNo').onclick = function () { mostrar('mCal', false); };
 $('btnCalOk').onclick = function () {
   var r = S.cal, campos = {}, b = this;
+  if (!r || String(r.numero) !== String(S.calNum)) { $('errCal').textContent = 'La calificación todavía no ha cargado.'; return; }
   r.v.forEach(function (v, i) { campos[i] = v; });
   if (b.disabled) return;
   b.disabled = true; b.textContent = '⏳ Guardando…'; $('errCal').textContent = '';
   function listo() { b.disabled = false; b.textContent = '💾 Guardar calificación'; }
-  api({ accion: 'calificar', numero: r.numero, campos: campos, obs: $('calObs').value.trim() }, 30000).then(function (x) {
+  apiReintento({ accion: 'calificar', numero: r.numero, campos: campos, obs: $('calObs').value.trim() }, 30000, function (n) { b.textContent = '⏳ Conexión lenta, reintentando (' + n + ')…'; }).then(function (x) {
     listo(); mostrar('mCal', false); toast('✅ Calificación guardada · orden ' + r.numero + ' · ' + (x.total === null ? 'incompleta' : x.total + '/100'));
     try { cargarLista(); } catch (e) {}
   }).catch(function (e) { listo(); $('errCal').textContent = '⚠️ ' + e.message; $('errCal').scrollIntoView({ block: 'nearest' }); });
