@@ -1204,6 +1204,7 @@ function leerItems() {
   return Array.prototype.map.call($('items').querySelectorAll('.item'), function (d) {
     var con = d.querySelector('.i_con').value.trim(), m = con.match(/^([A-Z]-\d{3,5})\s+(.*)$/i);
     var cod = modo() === 'rapida' ? d.querySelector('.i_cod').value.trim().toUpperCase() : '';
+    if (cod && codPendiente({ codigo: cod })) cod = '';   // PENDIENTE / PDTE: queda vacío y se completa en el Excel
     if (cod) m = null;
     return { codigo: cod || (m ? m[1].toUpperCase() : ''), concepto: m ? m[2] : con, cantidad: Number(d.querySelector('.i_can').value || 0), valor: Number(d.querySelector('.i_val').value || 0) };
   }).filter(function (i) { return i.concepto || i.valor; });
