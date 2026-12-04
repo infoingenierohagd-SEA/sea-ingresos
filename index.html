@@ -223,8 +223,10 @@
         <div class="seg" id="segTurno">
           <button data-v="taller" class="on">En taller</button>
           <button data-v="turno">Separa turno</button>
+          <button data-v="rapida">⚡ Mecánica rápida</button>
         </div>
       </div>
+      <div id="boxRapida" class="nota oculto" style="margin-top:8px;background:#fff6e0;border:1px solid #f0c36d;border-radius:10px;padding:8px 10px;color:#5a4300">⚡ <b>Entrada por salida</b> (despinchada, instalar un acelerador…): el cliente espera y se lo lleva de una vez. Solo se piden los datos para la factura, el trabajo y el técnico. <b>No</b> se envía nada por WhatsApp ni hay informe ni autorización: la orden queda <b>✅ Terminada</b> y cuando el cliente pague se marca <b>🏁 Entregado</b>. En el Excel se carga con <b>CARGAR INGRESO (APP)</b>.</div>
       <div id="boxTurno" class="oculto">
         <div class="nota" style="margin-top:8px">El cliente aún no trae el vehículo: se registran sus datos, la fecha del turno y el abono. Las fotos, el estado físico y los elementos se toman cuando lo traiga (Órdenes › 🚲 Recibir vehículo).</div>
         <div class="fila">
@@ -244,6 +246,7 @@
       <h3>Datos del cliente</h3>
       <label for="f_nombre">Nombre *</label>
       <input id="f_nombre" type="text" autocomplete="off" autocapitalize="words">
+      <div id="boxCanalTrato">
       <label>¿El cliente tiene WhatsApp?</label>
       <div class="seg" id="segCanal">
         <button data-v="whatsapp" class="on">Sí, WhatsApp</button>
@@ -253,6 +256,7 @@
       <div class="seg" id="segTrato">
         <button data-v="a" class="on">Estimada</button>
         <button data-v="o">Estimado</button>
+      </div>
       </div>
       <div class="fila">
         <div><label for="f_telefono" id="lblTel">Celular (WhatsApp) *</label><input id="f_telefono" type="tel" inputmode="numeric" maxlength="13" placeholder="3001234567"></div>
@@ -284,11 +288,11 @@
       <h3>Orden de trabajo</h3>
       <label for="f_tecnico">Técnico asignado</label>
       <select id="f_tecnico"><option value="">— Por asignar —</option><option>ANDERSSON GARZON</option><option>CAMILO CARDENAS</option></select>
-      <div class="nota">Al guardar, se le avisa al técnico por WhatsApp y la orden le aparece en la app (Mis órdenes). La orden de trabajo NO se le envía al cliente.</div>
+      <div class="nota" id="notaTec">Al guardar, se le avisa al técnico por WhatsApp y la orden le aparece en la app (Mis órdenes). La orden de trabajo NO se le envía al cliente.</div>
     </div>
 
     <div class="card">
-      <h3>Motivo de ingreso *</h3>
+      <h3 id="lblMotivo">Motivo de ingreso *</h3>
       <textarea id="f_motivo" placeholder="Lo que reporta el cliente"></textarea>
       <div id="boxEstado">
       <h3 style="margin-top:14px">Estado físico al ingreso</h3>
@@ -326,9 +330,9 @@
     </div>
 
     <div class="card">
-      <h3>Cotización preliminar</h3>
+      <h3 id="lblCotiz">Cotización preliminar</h3>
       <textarea id="f_cotizacion" style="min-height:56px" placeholder="Opcional: diagnóstico, lo conversado con el cliente"></textarea>
-      <label>Ítems (opcional, salen en la orden del técnico)</label>
+      <label id="lblItems">Ítems (opcional, salen en la orden del técnico)</label>
       <div id="items"></div>
       <button class="btn sec peq" id="btnItem" type="button">+ Agregar ítem</button>
       <div class="fila" style="margin-top:6px">
@@ -520,6 +524,27 @@
   <div id="resumen" style="font-size:15px;line-height:1.5"></div>
   <button class="btn pri" id="btnConfirmar">Sí, guardar</button>
   <button class="btn sec" id="btnCancelar">Revisar</button>
+</div></div>
+
+<div id="mListoRapida" class="modal oculto"><div class="card" style="text-align:center">
+  <div style="font-size:15px;color:#5b6652">⚡ Mecánica rápida guardada · Orden</div>
+  <div id="lrNum" style="font-size:48px;font-weight:800;color:#c0262d;line-height:1.1">—</div>
+  <div id="lrTxt" style="font-size:15px;line-height:1.5;margin:6px 0 10px"></div>
+  <div class="nota" style="text-align:left">✅ Quedó <b>Terminada</b>. No se envió nada al cliente.<br>1. Cuando el cliente pague y se lleve el vehículo: <b>Órdenes › 🏁 Entregado</b>.<br>2. En el Excel: <b>CARGAR INGRESO (APP)</b> con este número y se registra la salida/factura como siempre.<br>3. Si resulta un trabajo más largo: <b>Órdenes › ➡️ Pasar a orden normal</b>.</div>
+  <button class="btn pri" id="btnLrOk">Listo</button>
+</div></div>
+
+<div id="mPasarNormal" class="modal oculto"><div class="card">
+  <h3 id="pnTitulo">➡️ Pasar a orden normal</h3>
+  <div class="nota">La mecánica rápida resultó un trabajo más largo: pasa a <b>En taller</b> y sigue el proceso de siempre (informe del técnico, autorización del cliente). Lo que se escribió en la rápida queda como cotización preliminar.</div>
+  <label for="pnMotivo">¿Qué se encontró? *</label>
+  <textarea id="pnMotivo" placeholder="Ej: al despinchar se vio el rin torcido, hay que revisarlo"></textarea>
+  <div id="errPn" class="err"></div>
+  <button class="btn pri" id="btnPnOk">➡️ Pasar a orden normal</button>
+  <div id="pnDespues" class="oculto">
+    <div class="ok" style="background:#eaf3de;border-radius:10px;padding:8px 12px;margin:8px 0;color:#27500a">Listo: la orden quedó <b>En taller</b>. Ahora:<br>• <b>📷 Agregar fotos del ingreso</b> si faltan.<br>• <b>💬 Enviar ingreso al cliente</b> (condiciones y ACEPTO), como un ingreso normal.<br>• <b>📲 Avisar técnico</b>: le aparece en Mis órdenes.</div>
+  </div>
+  <button class="btn sec" id="btnPnCerrar">Cerrar</button>
 </div></div>
 
 <div id="mProceso" class="modal oculto"><div class="card">
@@ -937,6 +962,7 @@ function mockApi(o) {
       if (o.accion === 'informes') return res({ ok: true, valorRevision: 60000, informes: mock.infs.filter(function (x) { return x.ESTADO === 'POR REVISAR' || x.ESTADO === 'ENVIADO' || x.ESTADO === 'DEVUELTO'; }).map(function (x) { var f = mockFila(x.NUMERO); return Object.assign({}, x, { datos: x.final || x.original, numFotos: x.fotos.length, previos: mockAprob(x.NUMERO, x.RONDA), orden: { NOMBRE: f.NOMBRE, TELEFONO: f.TELEFONO, CANAL: f.CANAL, TIPO_VEHICULO: f.TIPO_VEHICULO, MODELO: f.MODELO, COLOR: f.COLOR, MOTIVO: f.MOTIVO, ABONO: f.ABONO, TOTAL: f.TOTAL } }); }) });
       if (o.accion === 'enviarInforme') { var ie = mockInf(o.id); ie.final = o.datos; ie.TEXTO_FINAL = o.texto; ie.REVISO = us; ie.FECHA_ENVIO = hoyISO() + ' 10:00'; var sin = !o.datos.items.length; ie.ESTADO = sin ? 'RESPONDIDO' : 'ENVIADO'; if (sin) ie.respuesta = []; if (ie.original.cambio) return res({ ok: true, etapa: 'ESPERANDO CLIENTE' }); mockFila(ie.NUMERO).ETAPA = sin ? 'APROBADO' : 'ESPERANDO CLIENTE'; return res({ ok: true, etapa: mockFila(ie.NUMERO).ETAPA }); }
       if (o.accion === 'respuesta') { var ir = mockInf(o.id); ir.respuesta = o.aprobados; ir.ESTADO = 'RESPONDIDO'; if (o.observacion) mockFila(ir.NUMERO).OBS_TECNICO = (mockFila(ir.NUMERO).OBS_TECNICO ? mockFila(ir.NUMERO).OBS_TECNICO + '\n' : '') + o.observacion + ' (' + us + ', ' + hoyISO() + ' 10:00)'; mockFila(ir.NUMERO).AVISO_TECNICO = o.avisoTecnico || ''; mockFila(ir.NUMERO).AVISO_TECNICO_ENVIADO = ''; var todos = mockAprob(ir.NUMERO); var fr2 = mockFila(ir.NUMERO); if (ir.original.cambio) { fr2.ITEMS_APROBADOS = JSON.stringify(todos); return res({ ok: true, etapa: fr2.ETAPA, aprobados: todos, valorRevision: 60000 }); } fr2.ETAPA = todos.length ? 'APROBADO' : 'NO APROBADO'; fr2.COBRO_REVISION = todos.length ? '' : '60000'; fr2.ITEMS_APROBADOS = JSON.stringify(todos); return res({ ok: true, etapa: fr2.ETAPA, aprobados: todos, valorRevision: 60000 }); }
+      if (o.accion === 'pasarANormal') { var fp = mockFila(o.numero); if (fp.RAPIDA !== 'SI') return rej(new Error('No es de mecánica rápida')); fp.RAPIDA = 'PASÓ A NORMAL'; fp.ACEPTACION = ''; fp.ITEMS_APROBADOS = ''; fp.TOTAL_APROBADO = ''; fp.ETAPA = 'EN TALLER'; fp.OBS_TECNICO = (fp.OBS_TECNICO ? fp.OBS_TECNICO + '\n' : '') + '⚡ Venía como mecánica rápida y pasó a orden normal: ' + o.motivo; return res({ ok: true }); }
       if (o.accion === 'reabrirOrden') { var fz = mockFila(o.numero); if (['TERMINADO', 'LISTO PARA ENTREGA'].indexOf(fz.ETAPA) < 0) return rej(new Error('Solo se reabre una orden terminada'));
         var prevAv = !!fz.FECHA_AVISO_ENTREGA; fz.ETAPA = mockAprob(o.numero).length ? 'APROBADO' : 'NO APROBADO'; fz.FECHA_AVISO_ENTREGA = ''; fz.OBS_TECNICO = (fz.OBS_TECNICO ? fz.OBS_TECNICO + '\n' : '') + '↩️ REABIERTA (no estaba terminada): ' + o.motivo + ' (Alexander)'; return res({ ok: true, etapa: fz.ETAPA, avisoPrevio: prevAv }); }
       if (o.accion === 'informeParaCorregir') { var lc = mock.infs.filter(function (z) { return z.NUMERO == o.numero && z.ESTADO !== 'ANULADO'; }).sort(function (a, b) { return b.RONDA - a.RONDA; })[0];
@@ -958,7 +984,9 @@ function mockApi(o) {
       if (o.accion === 'enviarCorreo') { var fc = mockFila(o.numero); if (!fc.EMAIL) return rej(new Error('La orden no tiene un correo válido')); fc.CORREO_ENVIADO = 'hoy a ' + fc.EMAIL; mock.correos = (mock.correos || []).concat([{ to: fc.EMAIL, texto: o.texto }]); return res({ ok: true, email: fc.EMAIL, pdf: !!fc.pdfCli, fotos: fc.NUM_ARCHIVOS, omitidos: 0 }); }
       if (o.accion === 'recibir') { var fr = mock.filas.filter(function (x) { return x.NUMERO == o.numero; })[0]; if (!fr || fr.ETAPA !== 'TURNO') return rej(new Error('La orden ya fue recibida')); Object.assign(fr, { ETAPA: 'EN TALLER', NOMBRE: o.datos.nombre, FECHA_LLEGADA: 'hoy', RECIBE_LLEGADA: us });
         return res({ ok: true, numero: fr.NUMERO, fecha: hoyISO(), recibe: us, carpeta: fr.CARPETA_URL }); }
-      if (o.accion === 'guardar') { mock.ultimo++; var dd = o.datos; var f = { GARANTIA_DE: dd.garantiaDe || '', CEDULA: dd.cedula || '', EMAIL: dd.email || '', NUMERO: mock.ultimo, ETAPA: dd.modo === 'turno' ? 'TURNO' : 'EN TALLER', TURNO_FECHA_HORA: dd.modo === 'turno' ? dd.turno : '', CEDULA: dd.cedula, EMAIL: dd.email, MODELO: dd.modelo, COLOR: dd.color, MOTIVO: dd.motivo, COTIZACION: dd.cotizacion, ITEMS: JSON.stringify(dd.items || []), TECNICO: dd.tecnico, ESTADO_FISICO: dd.estado, ELEMENTOS: dd.elementos, MOTOR_CHASIS: dd.motorChasis, TRATO: dd.trato, TOTAL: dd.total === '' ? '' : String(dd.total), ABONO: dd.abono === '' ? '' : String(dd.abono), MEDIO_ABONO: dd.medioAbono, FECHA_HORA: new Date().toISOString().slice(0, 16).replace('T', ' '), FECHA: hoyISO(), RECIBE: us, NOMBRE: o.datos.nombre, TELEFONO: o.datos.telefono, TIPO_VEHICULO: o.datos.tipo, PDF_URL: '', CARPETA_URL: 'https://drive.google.com/drive/folders/DEMO', IMPRESA: '', ESTADO: 'ACTIVA', NUM_ARCHIVOS: 0, CANAL: o.datos.canal === 'papel' ? 'SIN WHATSAPP (FIRMA EN PAPEL)' : 'WHATSAPP' }; mock.filas.push(f);
+      if (o.accion === 'guardar') { mock.ultimo++; var dd = o.datos; var f = { GARANTIA_DE: dd.garantiaDe || '', CEDULA: dd.cedula || '', EMAIL: dd.email || '', NUMERO: mock.ultimo, ETAPA: dd.modo === 'turno' ? 'TURNO' : 'EN TALLER', TURNO_FECHA_HORA: dd.modo === 'turno' ? dd.turno : '', CEDULA: dd.cedula, EMAIL: dd.email, MODELO: dd.modelo, COLOR: dd.color, MOTIVO: dd.motivo, COTIZACION: dd.cotizacion, ITEMS: JSON.stringify(dd.items || []), TECNICO: dd.tecnico, ESTADO_FISICO: dd.estado, ELEMENTOS: dd.elementos, MOTOR_CHASIS: dd.motorChasis, TRATO: dd.trato, TOTAL: dd.total === '' ? '' : String(dd.total), ABONO: dd.abono === '' ? '' : String(dd.abono), MEDIO_ABONO: dd.medioAbono, FECHA_HORA: new Date().toISOString().slice(0, 16).replace('T', ' '), FECHA: hoyISO(), RECIBE: us, NOMBRE: o.datos.nombre, TELEFONO: o.datos.telefono, TIPO_VEHICULO: o.datos.tipo, PDF_URL: '', CARPETA_URL: 'https://drive.google.com/drive/folders/DEMO', IMPRESA: '', ESTADO: 'ACTIVA', NUM_ARCHIVOS: 0, CANAL: o.datos.canal === 'papel' ? 'SIN WHATSAPP (FIRMA EN PAPEL)' : 'WHATSAPP' };
+        if (dd.modo === 'rapida') { f.RAPIDA = 'SI'; f.ETAPA = 'TERMINADO'; f.ACEPTACION = 'NO APLICA (MECÁNICA RÁPIDA)'; f.ITEMS_APROBADOS = JSON.stringify(dd.items || []); f.TOTAL_APROBADO = (dd.items || []).reduce(function (a, i) { return a + Number(i.cantidad || 1) * Number(i.valor || 0); }, 0); }
+        mock.filas.push(f);
         return res({ ok: true, numero: mock.ultimo, fecha: f.FECHA, recibe: us, carpeta: f.CARPETA_URL }); }
       if (o.accion === 'subir' && o.informe) { if (o.esRespuesta) mockInf(o.informe).captura = 1; return res({ ok: true }); }
       if (o.accion === 'subir' && o.esPdfCliente) { mockFila(o.numero).pdfCli = { nombre: o.nombre, mime: o.mime, b64: o.b64 }; return res({ ok: true }); }
@@ -1019,7 +1047,7 @@ function mockAprob(n, hasta) { var out = []; mock.infs.slice().sort(function (a,
 function mockCambioPend(n) { return mock.infs.some(function (x) { return x.NUMERO == n && ['BORRADOR', 'POR REVISAR', 'DEVUELTO', 'ENVIADO'].indexOf(x.ESTADO) >= 0 && (x.original || {}).cambio; }); }
 function mockTec(o, tq, res, rej) {
   if (o.accion === 'login') return res({ ok: true, usuario: tq, rol: 'tecnico', waServicio: '3003479102' });
-  if (o.accion === 'misOrdenes') return res({ ok: true, ordenes: mock.filas.filter(function (f) { return f.TECNICO === tq && f.ESTADO !== 'ANULADA' && f.ETAPA !== 'TURNO'; }).map(function (f) {
+  if (o.accion === 'misOrdenes') return res({ ok: true, ordenes: mock.filas.filter(function (f) { return f.TECNICO === tq && f.ESTADO !== 'ANULADA' && f.ETAPA !== 'TURNO' && f.RAPIDA !== 'SI'; }).map(function (f) {
     return { AVISO_SERVICIO: f.AVISO_SERVICIO, AVISO_SERVICIO_ENVIADO: f.AVISO_SERVICIO_ENVIADO, NUMERO: f.NUMERO, FECHA: f.FECHA, CLIENTE: f.NOMBRE, TIPO_VEHICULO: f.TIPO_VEHICULO, MODELO: f.MODELO, COLOR: f.COLOR, MOTOR_CHASIS: f.MOTOR_CHASIS, MOTIVO: f.MOTIVO, ESTADO_FISICO: f.ESTADO_FISICO, ELEMENTOS: f.ELEMENTOS, COTIZACION: f.COTIZACION, ITEMS: f.ITEMS, TOTAL: f.TOTAL, ABONO: f.ABONO, ETAPA: f.ETAPA, INFORME_DEVUELTO: f.INFORME_DEVUELTO || '', INFORME_AVANCE: f.INFORME_AVANCE || '', OBS_TECNICO: f.OBS_TECNICO || '', NUM_FOTOS_FIN: (f._fin || []).length,
       informes: mock.infs.filter(function (x) { return x.NUMERO == f.NUMERO; }).map(function (x) { return { ID: x.ID, RONDA: x.RONDA, TIPO: x.TIPO, ESTADO: x.ESTADO, FECHA_TECNICO: x.FECHA_TECNICO, datos: x.final || x.original, respuesta: x.respuesta || null, numFotos: x.fotos.length }; }) };
   }).reverse() });
@@ -1121,12 +1149,19 @@ function segmento(id, clave) {
 }
 segmento('segTurno', 'turno'); segmento('segTrato', 'trato'); segmento('segCanal', 'canal');
 /* Modo del formulario: 'ingreso' (vehículo en taller), 'turno' (separa turno, sin vehículo) o 'recibir' (llega el vehículo de un turno) */
-function modo() { return S.recibir ? 'recibir' : (S.turno === 'turno' ? 'turno' : 'ingreso'); }
+function modo() { return S.recibir ? 'recibir' : (S.turno === 'turno' ? 'turno' : (S.turno === 'rapida' ? 'rapida' : 'ingreso')); }
 function aplicarModo() {
-  var m = modo(), sinVehiculo = m === 'turno';
-  mostrar('boxTurno', sinVehiculo); mostrar('boxTipoIngreso', m !== 'recibir'); mostrar('boxRecibiendo', m === 'recibir');
-  mostrar('boxEstado', !sinVehiculo); mostrar('cardFotos', !sinVehiculo); mostrar('cardElem', !sinVehiculo); mostrar('cardAcepta', !sinVehiculo);
-  $('btnGuardar').textContent = m === 'turno' ? 'Guardar turno' : (m === 'recibir' ? 'Guardar recepción del vehículo' : 'Guardar ingreso');
+  var m = modo(), sinVehiculo = m === 'turno', rap = m === 'rapida';
+  mostrar('boxTurno', sinVehiculo); mostrar('boxTipoIngreso', m !== 'recibir'); mostrar('boxRecibiendo', m === 'recibir'); mostrar('boxRapida', rap);
+  mostrar('boxEstado', !sinVehiculo && !rap); mostrar('cardFotos', !sinVehiculo); mostrar('cardElem', !sinVehiculo && !rap); mostrar('cardAcepta', !sinVehiculo && !rap);
+  mostrar('boxCanalTrato', !rap);
+  $('lblTel').textContent = rap ? 'Celular' : (S.canal === 'papel' ? 'Celular (opcional)' : 'Celular (WhatsApp) *');
+  $('lblMotivo').textContent = rap ? 'Trabajo que se hace *' : 'Motivo de ingreso *';
+  $('f_motivo').placeholder = rap ? 'Ej: despinchada llanta trasera, instalar acelerador' : 'Lo que reporta el cliente';
+  $('lblCotiz').textContent = rap ? 'Lo que se cobra *' : 'Cotización preliminar';
+  $('lblItems').textContent = rap ? 'Ítems con su valor (pasan al Excel con CARGAR INGRESO)' : 'Ítems (opcional, salen en la orden del técnico)';
+  $('notaTec').textContent = rap ? 'Técnico que hace el trabajo (para su comisión y la calificación). No se le envía aviso por WhatsApp.' : 'Al guardar, se le avisa al técnico por WhatsApp y la orden le aparece en la app (Mis órdenes). La orden de trabajo NO se le envía al cliente.';
+  $('btnGuardar').textContent = m === 'turno' ? 'Guardar turno' : (m === 'recibir' ? 'Guardar recepción del vehículo' : (rap ? '⚡ Guardar mecánica rápida' : 'Guardar ingreso'));
   $('lblTxtNum').textContent = m === 'recibir' ? 'Orden:' : 'Orden que se asignará:';
   $('lblSiguiente').textContent = m === 'recibir' ? S.recibir.NUMERO : (S.siguiente || '…');
   var bloq = m === 'recibir' && S.recibir.abonoPrevio > 0;
@@ -1308,19 +1343,30 @@ function leerForm() {
 }
 $('btnGuardar').onclick = function () {
   var d = leerForm(), e = [];
+  var rap = d.modo === 'rapida';
   if (!d.nombre) e.push('el nombre');
-  if (d.canal !== 'papel' && !/^(57)?3\d{9}$/.test(d.telefono)) e.push('un celular válido de 10 dígitos');
-  if (d.canal === 'papel' && d.telefono && !/^(57)?\d{7,10}$/.test(d.telefono)) e.push('un teléfono válido (o déjelo vacío)');
+  if (!rap && d.canal !== 'papel' && !/^(57)?3\d{9}$/.test(d.telefono)) e.push('un celular válido de 10 dígitos');
+  if ((rap || d.canal === 'papel') && d.telefono && !/^(57)?\d{7,10}$/.test(d.telefono)) e.push('un teléfono válido (o déjelo vacío)');
   if (!d.tipo) e.push('el tipo de vehículo');
-  if (!d.motivo) e.push('el motivo de ingreso');
+  if (!d.motivo) e.push(rap ? 'el trabajo que se hace' : 'el motivo de ingreso');
+  if (rap && !d.tecnico) e.push('el técnico que hace el trabajo');
+  if (rap && !d.items.some(function (i) { return i.concepto && Number(i.valor) > 0 && Number(i.cantidad) > 0; })) e.push('al menos un ítem con su valor (lo que se cobra)');
   if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) e.push('un e-mail válido (o déjelo vacío)');
   if (d.abono !== '' && d.abono > 0 && !d.medioAbono) e.push('el medio del abono');
   if (d.modo === 'turno' && (!$('f_turnoFecha').value || !$('f_turnoHora').value)) e.push('la fecha y la hora del turno');
   if (e.length) { $('errForm').textContent = 'Falta: ' + e.join(', ') + '.'; return; }
   $('errForm').textContent = '';
-  if (d.modo !== 'turno' && !S.archivos.length && !confirm('No hay fotos de ingreso. ¿Guardar de todas formas?')) return;
-  if (d.modo !== 'turno' && !d.motorChasis && !confirm('No escribió el N° de motor: esta visita no quedará en la hoja de vida del vehículo. ¿Guardar de todas formas?')) return;
+  if (d.modo !== 'turno' && !rap && !S.archivos.length && !confirm('No hay fotos de ingreso. ¿Guardar de todas formas?')) return;
+  if (d.modo !== 'turno' && !rap && !d.motorChasis && !confirm('No escribió el N° de motor: esta visita no quedará en la hoja de vida del vehículo. ¿Guardar de todas formas?')) return;
   d.saldo = (d.total === '' && d.abono === '') ? '' : Number(d.total || 0) - Number(d.abono || 0);
+  if (rap) {
+    var tr = d.items.reduce(function (a, i) { return a + Number(i.cantidad || 1) * Number(i.valor || 0); }, 0);
+    d.total = tr; d.saldo = tr - Number(d.abono || 0); d.canal = 'whatsapp';
+    $('resumen').innerHTML = '<b>⚡ Mecánica rápida</b><br><b>' + esc(d.nombre) + '</b>' + (d.telefono ? ' · ' + esc(d.telefono) : '') + '<br>' + esc(d.tipo) + ' ' + esc(d.modelo) + '<br>Trabajo: ' + esc(d.motivo.slice(0, 90)) +
+      '<br>Técnico: ' + esc(titulo(d.tecnico)) + '<br><b>Total ' + fmt(tr) + '</b>' + (Number(d.abono) > 0 ? ' · Abono ' + fmt(d.abono) : '') +
+      '<br><span class="nota">Queda ✅ Terminada. No se envía nada al cliente por WhatsApp.</span>';
+    S.pendiente = d; mostrar('mConfirmar', true); return;
+  }
   $('resumen').innerHTML = '<b>' + esc(d.nombre) + '</b> · ' + esc(d.telefono) + '<br>' + esc(d.tipo) + ' ' + esc(d.modelo) + '<br>Motivo: ' + esc(d.motivo.slice(0, 90)) +
     (d.modo === 'turno' ? '<br><b>Turno: ' + esc(fmtTurno(d.turno)) + '</b>' : '<br>Fotos/videos: ' + S.archivos.length) + (d.modo === 'recibir' ? '<br>Orden del turno: <b>' + S.recibir.NUMERO + '</b>' : '') + (d.total !== '' ? '<br>Total ' + fmt(d.total) + ' · Abono ' + fmt(d.abono) + ' · Saldo ' + fmt(d.saldo) : '') +
     '<br><span class="nota">' + (d.modo === 'recibir' ? 'Se completa la misma orden ' + S.recibir.NUMERO + ' (el abono del turno ya está registrado).' : 'Al guardar se asigna el número de orden y ya no se puede reutilizar.') + '</span>';
@@ -1394,7 +1440,7 @@ function procesar() {
     });
   });
   cadena = cadena.then(function () {
-    if (d.modo === 'turno' || !d.email || P.correo) return;
+    if (d.modo === 'turno' || d.modo === 'rapida' || !d.email || P.correo) return;
     var paso = P.pdfCliSubido ? Promise.resolve() : (progreso(96, 'Enviando copia al correo del cliente…'), b64(P.pdfCliente).then(function (x) {
       return api({ accion: 'subir', numero: P.numero, esPdfCliente: true, nombre: P.pdfCliente.name, mime: 'application/pdf', b64: x });
     }).then(function () { P.pdfCliSubido = true; }));
@@ -1407,7 +1453,7 @@ function procesar() {
     S.ultima = P; S.proc = null;
     var bid = S.borrId; S.borrId = null; $('borrIngTxt').textContent = '';
     borrBorrar(bid).then(pintarBorradores);
-    setTimeout(function () { mostrar('mProceso', false); abrirListo(P); limpiarForm(); }, 300);
+    setTimeout(function () { mostrar('mProceso', false); if (d.modo === 'rapida') abrirListoRapida(P); else abrirListo(P); limpiarForm(); }, 300);
   }).catch(function (e) {
     $('procErr').textContent = (P.numero ? 'La orden ' + P.numero + ' quedó guardada, pero falló: ' : 'No se pudo guardar: ') + e.message + '. Revise la conexión y reintente.';
     mostrar('btnReintentar', true);
@@ -1467,6 +1513,26 @@ function mensajeTurno(P) {
     'Cuando traiga su vehículo registraremos su estado con fotos y le enviaremos la orden de ingreso con las condiciones del servicio.\n\n' +
     '📍 Av. Suba cra 50 # 91 - 82 - Bogotá · 📞 300 347 9102';
 }
+function abrirPasarNormal(o) {
+  S.pnO = o; $('pnTitulo').textContent = '➡️ Pasar a orden normal · Orden ' + o.NUMERO;
+  $('pnMotivo').value = ''; $('errPn').textContent = ''; mostrar('pnDespues', false); mostrar('btnPnOk', true); $('btnPnOk').disabled = false;
+  mostrar('mPasarNormal', true);
+}
+$('btnPnOk').onclick = function () {
+  var m = $('pnMotivo').value.trim(), b = this;
+  if (m.length < 5) { $('errPn').textContent = 'Escriba qué se encontró.'; return; }
+  b.disabled = true; $('errPn').textContent = '';
+  api({ accion: 'pasarANormal', numero: S.pnO.NUMERO, motivo: m }, 30000).then(function () {
+    mostrar('btnPnOk', false); mostrar('pnDespues', true); cargarLista();
+  }).catch(function (e) { b.disabled = false; $('errPn').textContent = '⚠️ ' + e.message; });
+};
+$('btnPnCerrar').onclick = function () { mostrar('mPasarNormal', false); };
+function abrirListoRapida(P) {
+  $('lrNum').textContent = P.numero;
+  $('lrTxt').innerHTML = esc(P.datos.nombre) + ' · ' + esc([P.datos.tipo, P.datos.modelo].filter(Boolean).join(' ')) + '<br>' + esc(P.datos.motivo) + '<br>Técnico: ' + esc(titulo(P.datos.tecnico)) + ' · <b>' + fmt(P.datos.total) + '</b>';
+  mostrar('mListoRapida', true);
+}
+$('btnLrOk').onclick = function () { mostrar('mListoRapida', false); };
 function telWa(t) { t = String(t).replace(/\D/g, ''); return t.length === 10 ? '57' + t : t; }
 function abrirListo(P) {
   P.trato = S.trato;
@@ -1837,17 +1903,18 @@ function cargarLista() {
         $('lista').appendChild(d);
         return;
       }
-      d.innerHTML = '<div class="num">' + o.NUMERO + '</div><div class="info"><div>' + esc(o.NOMBRE) + (o.ACEPTACION ? '<span class="badge">' + (esPapel(o) ? '✓ firmó' : '✓ aceptó') + '</span>' : '') + badgeEtapa(o.ESTADO === 'ANULADA' ? '' : o.ETAPA) + (sinAvisoTec(o) ? '<span class="badge" style="background:#fdeee6;color:#712b13">🔔 falta avisar al técnico</span>' : '') + (sinEnvio(o) ? '<span class="badge" style="background:#eeedfe;color:#3c3489">💬 sin enviar al cliente</span>' : '') + (o.INFORME_DEVUELTO ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">↩️ informe devuelto al técnico</span>' : '') + (o.INFORME_AVANCE && !o.INFORME_DEVUELTO && (o.ETAPA === 'EN TALLER' || o.ETAPA === 'APROBADO') ? '<span class="badge" style="background:#e6f1fb;color:#0c447c">📝 informe en progreso</span>' : '') + (o.GARANTIA_DE ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">🔁 garantía de ' + esc(o.GARANTIA_DE) + '</span>' : '') + (o.OBS_RESP_PEND ? '<span class="badge" style="background:#ede7f6;color:#3c2a6b">💬 respuesta del técnico</span>' : '') + (califPend(o) ? '<span class="badge" style="background:#fff3cd;color:#7a5b00">⭐ sin calificar</span>' : '') + (o.IMPRESA ? '<span class="badge">✓ impresa</span>' : '') + (o.ESTADO === 'ANULADA' ? '<span class="badge">anulada</span>' : '') + '</div><div>' + esc(o.FECHA_HORA) + ' · ' + esc(o.TIPO_VEHICULO) + ' · ' + esc(o.RECIBE) + ' · 👨‍🔧 ' + esc(o.TECNICO || 'sin técnico') + infoEntrega(o) + '</div></div>' +
+      var rap = o.RAPIDA === 'SI', vivo = o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO';
+      d.innerHTML = '<div class="num">' + o.NUMERO + '</div><div class="info"><div>' + esc(o.NOMBRE) + (rap ? '<span class="badge" style="background:#fff3cd;color:#7a5b00">⚡ rápida</span>' : (o.ACEPTACION ? '<span class="badge">' + (esPapel(o) ? '✓ firmó' : '✓ aceptó') + '</span>' : '')) + (o.RAPIDA === 'PASÓ A NORMAL' ? '<span class="badge" style="background:#eee;color:#444">⚡→ normal</span>' : '') + badgeEtapa(o.ESTADO === 'ANULADA' ? '' : o.ETAPA) + (sinAvisoTec(o) ? '<span class="badge" style="background:#fdeee6;color:#712b13">🔔 falta avisar al técnico</span>' : '') + (sinEnvio(o) ? '<span class="badge" style="background:#eeedfe;color:#3c3489">💬 sin enviar al cliente</span>' : '') + (o.INFORME_DEVUELTO ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">↩️ informe devuelto al técnico</span>' : '') + (o.INFORME_AVANCE && !o.INFORME_DEVUELTO && (o.ETAPA === 'EN TALLER' || o.ETAPA === 'APROBADO') ? '<span class="badge" style="background:#e6f1fb;color:#0c447c">📝 informe en progreso</span>' : '') + (o.GARANTIA_DE ? '<span class="badge" style="background:#fde7e7;color:#a32d2d">🔁 garantía de ' + esc(o.GARANTIA_DE) + '</span>' : '') + (o.OBS_RESP_PEND ? '<span class="badge" style="background:#ede7f6;color:#3c2a6b">💬 respuesta del técnico</span>' : '') + (califPend(o) ? '<span class="badge" style="background:#fff3cd;color:#7a5b00">⭐ sin calificar</span>' : '') + (o.IMPRESA ? '<span class="badge">✓ impresa</span>' : '') + (o.ESTADO === 'ANULADA' ? '<span class="badge">anulada</span>' : '') + '</div><div>' + esc(o.FECHA_HORA) + ' · ' + esc(o.TIPO_VEHICULO) + ' · ' + esc(o.RECIBE) + ' · 👨‍🔧 ' + esc(o.TECNICO || 'sin técnico') + infoEntrega(o) + '</div></div>' +
         '<div class="acc">' + (o.PDF_URL ? '<a href="' + esc(o.PDF_URL) + '" target="_blank">PDF</a>' : '') + (o.CARPETA_URL ? '<a href="' + esc(o.CARPETA_URL) + '" target="_blank">Fotos</a>' : '') + (o.SALIDA_PDF ? '<a href="' + esc(o.SALIDA_PDF) + '" target="_blank">📄 Salida</a>' : '') +
-        '<button data-a="acp">' + (o.ACEPTACION ? 'Quitar aceptación' : (esPapel(o) ? '✓ Firmó' : '✓ Aceptó')) + '</button>' +
-        ((o.ETAPA === 'TERMINADO' || o.ETAPA === 'LISTO PARA ENTREGA') && o.ESTADO !== 'ANULADA' ? '<button data-a="rea">↩️ Reabrir (no estaba terminada)</button>' : '') +
+        (rap ? (vivo && o.ETAPA === 'TERMINADO' ? '<button data-a="fin" class="pri">🏁 Entregado</button><button data-a="pan">➡️ Pasar a orden normal</button>' : '') : '<button data-a="acp">' + (o.ACEPTACION ? 'Quitar aceptación' : (esPapel(o) ? '✓ Firmó' : '✓ Aceptó')) + '</button>') +
+        (!rap && (o.ETAPA === 'TERMINADO' || o.ETAPA === 'LISTO PARA ENTREGA') && o.ESTADO !== 'ANULADA' ? '<button data-a="rea">↩️ Reabrir (no estaba terminada)</button>' : '') +
         ((o.ETAPA === 'APROBADO' || o.ETAPA === 'NO APROBADO') && o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avr">📲 Avisar respuesta al técnico</button><button data-a="crr">✏️ Corregir respuesta del cliente</button>' : '') +
-        (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && !esPapel(o) ? '<button data-a="reenv">💬 ' + (o.ENVIO_CLIENTE ? 'Reenviar ingreso al cliente' : 'Enviar ingreso al cliente') + '</button>' : '') +
-        (o.MOTOR_CHASIS ? '<button data-a="hoja">📋 Hoja de vida</button>' : '') + (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && o.ETAPA !== 'TURNO' ? '<button data-a="etq">🏷️ Etiquetas</button>' : '') + '<button data-a="tec">👨‍🔧 Técnico</button>' + (o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avt">📲 Avisar técnico</button>' : '') +
-        (o.ESTADO !== 'ANULADA' && (['APROBADO', 'NO APROBADO', 'TERMINADO'].indexOf(o.ETAPA) >= 0 || (o.ETAPA === 'EN TALLER' && !o.ETAPA_FECHA)) ? '<button data-a="ent">📦 Aviso de entrega</button>' : '') +
+        (!rap && o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && !esPapel(o) ? '<button data-a="reenv">💬 ' + (o.ENVIO_CLIENTE ? 'Reenviar ingreso al cliente' : 'Enviar ingreso al cliente') + '</button>' : '') +
+        (o.MOTOR_CHASIS ? '<button data-a="hoja">📋 Hoja de vida</button>' : '') + (!rap && o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && o.ETAPA !== 'TURNO' ? '<button data-a="etq">🏷️ Etiquetas</button>' : '') + '<button data-a="tec">👨‍🔧 Técnico</button>' + (!rap && o.TECNICO && o.ESTADO !== 'ANULADA' ? '<button data-a="avt">📲 Avisar técnico</button>' : '') +
+        (!rap && o.ESTADO !== 'ANULADA' && (['APROBADO', 'NO APROBADO', 'TERMINADO'].indexOf(o.ETAPA) >= 0 || (o.ETAPA === 'EN TALLER' && !o.ETAPA_FECHA)) ? '<button data-a="ent">📦 Aviso de entrega</button>' : '') +
         (o.ESTADO !== 'ANULADA' && o.ETAPA === 'LISTO PARA ENTREGA' ? '<button data-a="ent">💬 Reenviar aviso</button><button data-a="fin">🏁 Entregado</button>' : '') +
         (o.ESTADO !== 'ANULADA' && o.ETAPA !== 'TURNO' ? '<button data-a="addf">📷 Agregar fotos del ingreso' + (Number(o.NUM_ARCHIVOS) ? ' (' + o.NUM_ARCHIVOS + ')' : ' (sin fotos)') + '</button>' : '') +
-        (o.EMAIL && o.ESTADO !== 'ANULADA' ? '<button data-a="mail">📧 ' + (o.CORREO_ENVIADO ? 'Reenviar correo' : 'Enviar correo') + '</button>' : '') +
+        (!rap && o.EMAIL && o.ESTADO !== 'ANULADA' ? '<button data-a="mail">📧 ' + (o.CORREO_ENVIADO ? 'Reenviar correo' : 'Enviar correo') + '</button>' : '') +
         (puedeObs(o) ? '<button data-a="obs"' + (o.OBS_RESP_PEND ? ' class="pri"' : '') + '>' + (o.OBS_RESP_PEND ? '💬 Ver respuesta del técnico' : '📝 Observación al técnico' + (o.OBS_TECNICO ? ' (' + String(o.OBS_TECNICO).split('\n').length + ')' : '')) + '</button>' : '') +
         (puedeCalif(o) ? '<button data-a="cal">⭐ ' + (o.CALIF_TOTAL !== '' && o.CALIF_TOTAL !== undefined ? 'Calificación ' + o.CALIF_TOTAL + '/100' : 'Calificar técnico') + '</button>' : '') +
         '<button data-a="imp">' + (o.IMPRESA ? 'Desmarcar' : '✓ Impresa') + '</button>' + (o.ESTADO !== 'ANULADA' ? '<button data-a="anu">Anular</button>' : '') + '</div>';
@@ -1856,6 +1923,7 @@ function cargarLista() {
       var bobs = d.querySelector('[data-a=obs]'); if (bobs) bobs.onclick = function () { abrirObs(o); };
       var brv = d.querySelector('[data-a=reenv]');
       if (brv) brv.onclick = function () { abrirReenvio(o); };
+      var bpn = d.querySelector('[data-a=pan]'); if (bpn) bpn.onclick = function () { abrirPasarNormal(o); };
       var rea = d.querySelector('[data-a=rea]');
       if (rea) rea.onclick = function () { abrirReabrir(o); };
       var crr = d.querySelector('[data-a=crr]');
@@ -1888,7 +1956,7 @@ function cargarLista() {
       var avt = d.querySelector('[data-a=avt]');
       if (avt) avt.onclick = function () { avisarTecnico(o.TECNICO, msgTecOrden(ordenParaTec(o))); };
       d.querySelector('[data-a=imp]').onclick = function () { api({ accion: 'marcar', numero: o.NUMERO, campo: 'IMPRESA', valor: o.IMPRESA ? '' : 'SI' }).then(cargarLista); };
-      d.querySelector('[data-a=acp]').onclick = function () {
+      var bacp = d.querySelector('[data-a=acp]'); if (bacp) bacp.onclick = function () {
         if (o.ACEPTACION) { if (confirm('¿Quitar la aceptación de la orden ' + o.NUMERO + '?')) api({ accion: 'marcar', numero: o.NUMERO, campo: 'ACEPTACION', valor: '' }).then(cargarLista); }
         else marcarAcepto(o.NUMERO, esPapel(o), cargarLista);
       };
@@ -3315,7 +3383,7 @@ function htmlObs(t) {
     return '<div style="margin-top:6px;' + (tec ? 'background:#fff;border-radius:8px;padding:4px 8px;margin-left:14px' : '') + '">' + (tec ? '💬 ' : '📝 ') + (m ? '<b>' + esc(titulo(String(m[2]).split(' ')[0])) + '</b> <span style="opacity:.7;font-size:13px">' + m[5] + '/' + m[4] + '</span>: ' : '') + esc(t) + '</div>';
   }).join('');
 }
-function puedeObs(o) { return o.ESTADO !== 'ANULADA' && !!o.TECNICO && ['TURNO', 'ENTREGADO'].indexOf(o.ETAPA) < 0; }
+function puedeObs(o) { return o.RAPIDA !== 'SI' && o.ESTADO !== 'ANULADA' && !!o.TECNICO && ['TURNO', 'ENTREGADO'].indexOf(o.ETAPA) < 0; }
 function abrirObs(o) {
   S.obsO = o; $('errObs').textContent = ''; $('obsTxt').value = '';
   $('obsTitulo').textContent = '📝 Observación al técnico · Orden ' + o.NUMERO;
@@ -3598,7 +3666,7 @@ $('f_motor').addEventListener('change', function () {
 
 /* =================== (RE)ENVIAR EL INGRESO AL CLIENTE DESDE ÓRDENES ===================
    Para que Tatiana haga el ingreso en su celular y Alexander lo envíe desde el WhatsApp de servicio técnico. */
-function sinEnvio(o) { return o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && !esPapel(o) && !o.ENVIO_CLIENTE; }
+function sinEnvio(o) { return o.RAPIDA !== 'SI' && o.ESTADO !== 'ANULADA' && o.ETAPA !== 'ENTREGADO' && !esPapel(o) && !o.ENVIO_CLIENTE; }
 function abrirReenvio(o) {
   var turno = o.ETAPA === 'TURNO';
   var P = { numero: o.NUMERO, recibe: titulo(o.RECIBE) || o.RECIBE, trato: o.TRATO || 'x',
