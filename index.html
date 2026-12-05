@@ -1379,7 +1379,10 @@ $('btnGuardar').onclick = function () {
   if (!d.tipo) e.push('el tipo de vehículo');
   if (!d.motivo) e.push(rap ? 'el trabajo que se hace' : 'el motivo de ingreso');
   if (rap && !d.tecnico) e.push('el técnico que hace el trabajo');
-  if (rap && !d.items.some(function (i) { return i.concepto && Number(i.valor) > 0 && Number(i.cantidad) > 0; })) e.push('al menos un ítem con su valor (lo que se cobra)');
+  // en $0 solo se permite si es la instalación de baterías sin costo (casilla 🔋 marcada) o una garantía
+  var cero0 = d.costoFijoBat || d.items.some(function (i) { return /GARANT/i.test(i.concepto); });
+  if (rap && !d.items.some(function (i) { return i.concepto && Number(i.cantidad) > 0 && (Number(i.valor) > 0 || (cero0 && String(i.valor) !== '')); }))
+    e.push(cero0 ? 'al menos un ítem con su valor (puede ser 0)' : 'al menos un ítem con su valor (lo que se cobra). Si es la instalación de baterías sin costo, marque la casilla 🔋 y deje el valor en 0');
   if (d.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) e.push('un e-mail válido (o déjelo vacío)');
   if (d.abono !== '' && d.abono > 0 && !d.medioAbono) e.push('el medio del abono');
   if (d.modo === 'turno' && (!$('f_turnoFecha').value || !$('f_turnoHora').value)) e.push('la fecha y la hora del turno');
