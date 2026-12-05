@@ -1183,6 +1183,7 @@ function aplicarModo() {
   $('lblCotiz').textContent = rap ? 'Lo que se cobra *' : 'Cotización preliminar';
   $('lblItems').textContent = rap ? 'Ítems con su valor (pasan al Excel con CARGAR INGRESO)' : 'Ítems (opcional, salen en la orden del técnico)';
   $('items').classList.toggle('rap', rap); mostrar('boxCfBat', rap && cfActivo());
+  if (rap && !$('items').querySelector('.item')) agregarItem();   // en la rápida siempre hay al menos una línea para el ítem
   $('items').querySelectorAll('.i_con').forEach(function (x) { x.placeholder = rap ? 'Concepto' : 'Concepto / código'; });
   [$('f_abono').parentNode, document.querySelector('label[for=f_medio]'), $('f_medio')].forEach(function (x) { if (x) x.style.display = rap ? 'none' : ''; });
   $('notaTec').textContent = rap ? 'Técnico que hace el trabajo (para su comisión y la calificación). No se le envía aviso por WhatsApp.' : 'Al guardar, se le avisa al técnico por WhatsApp y la orden le aparece en la app (Mis órdenes). La orden de trabajo NO se le envía al cliente.';
@@ -1555,6 +1556,15 @@ function ajustarFunciones() {
   if (b) { b.classList.toggle('oculto', !rapActivo()); if (!rapActivo() && S.turno === 'rapida') $('segTurno').querySelector('[data-v=taller]').click(); }
   aplicarModo();
 }
+$('f_cfbat').addEventListener('change', function () {
+  if (!this.checked || modo() !== 'rapida') return;
+  var filas = $('items').querySelectorAll('.item'), vacia = null, hay = false;
+  [].forEach.call(filas, function (r) { if (r.querySelector('.i_con').value.trim()) hay = true; else if (!vacia) vacia = r; });
+  if (hay) return;
+  if (!vacia) { agregarItem(); vacia = $('items').lastChild; }
+  vacia.querySelector('.i_con').value = 'INSTALACION BATERIAS (SIN COSTO)'; vacia.querySelector('.i_can').value = '1'; vacia.querySelector('.i_val').value = '0';
+  recalcular(true);
+});
 function abrirCfBat(o) {
   S.cfO = o; var si = Number(o.COSTO_FIJO_BAT) > 0;
   $('cfTitulo').textContent = '🔋 Costo fijo baterías · Orden ' + o.NUMERO;
