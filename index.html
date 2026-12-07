@@ -991,6 +991,7 @@ function mockApi(o) {
       if (o.accion === 'devolverInforme') { var iv = mockInf(o.id); if (iv.ESTADO !== 'POR REVISAR') return rej(new Error('Este informe ya se le envió al cliente: no se puede devolver.')); iv.ESTADO = 'DEVUELTO'; iv.DEVOLUCIONES = (iv.DEVOLUCIONES ? iv.DEVOLUCIONES + '\n' : '') + hoyISO() + ' 11:00 ' + us + ': ' + o.motivo; var fv = mockFila(iv.NUMERO); fv.INFORME_DEVUELTO = o.motivo + ' (' + us + ', hoy)'; fv.AVISO_SERVICIO = ''; if (!iv.original.cambio) fv.ETAPA = iv.original.hallazgo ? 'APROBADO' : 'EN TALLER'; return res({ ok: true, numero: iv.NUMERO, tecnico: iv.TECNICO }); }
       if (o.accion === 'iniciarSubida' || o.accion === 'subirParte' || o.accion === 'finSubida') { mockPartes(o).then(res, rej); return; }
       if (o.accion === 'fotosFin') { var ff = mockFila(o.numero)._fin || []; return ff[o.k] ? res({ ok: true, total: ff.length, foto: ff[o.k] }) : rej(new Error('Foto no encontrada')); }
+      if (o.accion === 'fotosInforme' && window.__videoGrande) { var vg = window.__videoGrande; if (o.parte === undefined) return res({ ok: true, grande: true, partes: vg.partes.length, tam: vg.tam, nombre: vg.nombre, mime: vg.mime }); return res({ ok: true, parte: o.parte, b64: vg.partes[o.parte] }); }
       if (o.accion === 'fotosInforme') { var fz = mockInf(o.id).fotos; if (o.k !== undefined) return fz[o.k] ? res({ ok: true, total: fz.length, foto: fz[o.k] }) : rej(new Error('Foto no encontrada')); return res({ ok: true, fotos: fz }); }
       if (o.accion === 'historial') { var qm = normMotor(o.q), qd = String(o.q).replace(/\D/g, ''); return res({ ok: true, diasGarantia: 5, ordenes: mock.filas.slice().reverse().filter(function (f) { return String(f.NUMERO) !== String(o.excluir) && ((qm.length >= 4 && normMotor(f.MOTOR_CHASIS) === qm) || (qd.length >= 7 && String(f.TELEFONO).slice(-10) === qd.slice(-10))); }).map(function (f) { var g = ''; if (f.FECHA_ENTREGA) { var dg = new Date(f.FECHA_ENTREGA.slice(0, 10) + 'T12:00'); dg.setDate(dg.getDate() + 5); g = dg.toISOString().slice(0, 10); } return Object.assign({}, f, { MOTOR: f.MOTOR_CHASIS, GARANTIA_HASTA: g, por: normMotor(f.MOTOR_CHASIS) === qm ? 'motor' : 'celular' }); }) }); }
       if (o.accion === 'avisoEntrega') { var fa = mockFila(o.numero); if (fa.ETAPA !== 'LISTO PARA ENTREGA') { fa.ETAPA = 'LISTO PARA ENTREGA'; fa.FECHA_AVISO_ENTREGA = o.fechaPrueba || (hoyISO() + ' 10:00'); } return res({ ok: true }); }
@@ -3184,6 +3185,31 @@ function cargarFotosEi() {
     });
   }
 }
+/* video pesado (15–48 MB): se trae por partes de 6 MB y se arma en el celular */
+function traerPorPartes(inf, k, r) {
+  var trozos = [], i = 0;
+  function avisar() { var t = $('eiFotosTxt'); if (t) t.textContent = '⏳ Trayendo el video ' + (r.nombre || '') + ' (' + Math.round(r.tam / 1048576) + ' MB): parte ' + Math.min(i + 1, r.partes) + ' de ' + r.partes + '…'; }
+  function sig() {
+    if (i >= r.partes) {
+      var f = new File(trozos, r.nombre || ('video_' + (k + 1) + '.mp4'), { type: r.mime || 'video/mp4' });
+      return prepCompartir(f).then(function (g) { if (!g) throw new Error('el celular no pudo preparar el video'); return g; });
+    }
+    avisar();
+    var intento = 0;
+    function pide() {
+      return api({ accion: 'fotosInforme', id: inf.ID, k: k, parte: i }, 90000).catch(function (e) {
+        if (intento++ < 2) return new Promise(function (ok) { setTimeout(ok, 1500); }).then(pide);
+        throw e;
+      });
+    }
+    return pide().then(function (x) {
+      var bin = atob(x.b64), u = new Uint8Array(bin.length);
+      for (var j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j);
+      trozos.push(u); i++; return sig();
+    });
+  }
+  return sig();
+}
 /* enlace a la carpeta de la orden en Drive (para compartir desde ahí lo que la app no pudo traer) */
 function carpetaDe(num) {
   var o = (S.ordenesCache || []).filter(function (x) { return String(x.NUMERO) === String(num); })[0];
@@ -3216,7 +3242,8 @@ function traerFotosInforme(inf, fin) {
   traerVarios(inf.numFotos || 0, function (k) {
     function err(m, def) { var e = new Error(m); e.definitivo = !!def; return e; }
     return api({ accion: 'fotosInforme', id: inf.ID, k: k }).then(function (r) {
-      if (r.grande) throw err('archivo ' + (k + 1) + (r.nombre ? ' (' + r.nombre + ')' : '') + ' pesa más de 15 MB (casi siempre un video): compártalo desde la carpeta de Drive', true);
+      if (r.grande && r.partes) return traerPorPartes(inf, k, r);
+      if (r.grande) throw err('archivo ' + (k + 1) + (r.nombre ? ' (' + r.nombre + ')' : '') + ' pesa ' + (r.tam ? Math.round(r.tam / 1048576) + ' MB' : 'más de 15 MB') + (r.muyGrande ? ' (más de 48 MB, la app no lo puede traer)' : '') + ': compártalo desde la carpeta de Drive', true);
       var fo = r.foto || (r.fotos && r.fotos[k]);
       if (!fo || !fo.b64) throw err('Google no devolvió el archivo ' + (k + 1) + (r.fotos ? ' (versión anterior del Code.gs)' : ''));
       var f = b64aFile(fo);
