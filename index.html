@@ -1428,7 +1428,8 @@ function procesar() {
     }
     progreso(10, d.modo === 'turno' ? 'Separando el turno…' : 'Asignando número de orden…');
     d.trato = S.trato;
-    return api({ accion: 'guardar', datos: d }).then(function (r) { P.numero = r.numero; P.fecha = r.fecha; P.recibe = r.recibe; P.carpeta = r.carpeta; });
+    if (!d.uid) d.uid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // mismo uid en los reintentos: el servidor no duplica la orden
+    return apiReintento({ accion: 'guardar', datos: d }, 60000, function (n) { progreso(10, 'La conexión está lenta, intentando otra vez (' + n + ')… no cierre la app'); }).then(function (r) { P.numero = r.numero; P.fecha = r.fecha; P.recibe = r.recibe; P.carpeta = r.carpeta; });
   });
   cadena = cadena.then(function () {
     if (d.modo === 'turno') return;   // turno: sin PDF ni fotos (se toman cuando llegue el vehículo)
