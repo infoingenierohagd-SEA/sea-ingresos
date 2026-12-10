@@ -542,9 +542,9 @@
 <div id="mDatos" class="modal oculto"><div class="card">
   <h3 id="dtTitulo">✏️ Datos del cliente</h3>
   <div class="nota">Para corregir un dato mal escrito. Los botones de WhatsApp y el correo de esta orden usan los datos nuevos. Queda registrado quién lo cambió y qué había antes.</div>
-  <label for="dtNombre">Nombre *</label><input id="dtNombre" autocomplete="off">
-  <label for="dtCedula">Cédula / NIT</label><input id="dtCedula" inputmode="numeric" autocomplete="off">
-  <label for="dtTel">Celular (WhatsApp)</label><input id="dtTel" inputmode="tel" autocomplete="off" placeholder="10 dígitos">
+  <label for="dtNombre">Nombre *</label><input id="dtNombre" type="text" autocomplete="off">
+  <label for="dtCedula">Cédula / NIT</label><input id="dtCedula" type="text" inputmode="numeric" autocomplete="off">
+  <label for="dtTel">Celular (WhatsApp)</label><input id="dtTel" type="tel" inputmode="tel" autocomplete="off" placeholder="10 dígitos">
   <label for="dtEmail">Correo</label><input id="dtEmail" type="email" autocomplete="off">
   <div id="dtLog" class="nota oculto" style="white-space:pre-line;font-size:12px"></div>
   <div id="errDt" class="err"></div>
@@ -838,6 +838,7 @@
   <div class="estado-box" style="background:#fff3cd;color:#7a5b00" id="shTxt"></div>
   <button class="btn pri" id="btnShBajar">⬇️ Descargarlas todas y adjuntarlas en WhatsApp</button>
   <button class="btn sec" id="btnShOtra">🔁 Intentar compartir otra vez</button>
+  <button class="btn sec peq" id="btnShTres">Enviar en grupos de 3</button>
   <button class="btn sec peq" id="btnShUna">Enviar de a una (más toques)</button>
   <div class="nota" id="shDiag" style="margin-top:6px;font-size:12px"></div>
 </div></div>
@@ -1679,11 +1680,11 @@ $('btnReCorreo').onclick = function () {
 function marcarEnvioCliente(numero, manual) { return api({ accion: 'marcar', numero: numero, campo: 'ENVIO_CLIENTE', valor: manual ? 'MANUAL' : 'SI' }).catch(function () {}); }
 $('btnWaTurno').onclick = function () {
   var P = S.ultima; $('t1').classList.add('ok'); marcarEnvioCliente(P.numero);
-  window.open('https://api.whatsapp.com/send?phone=' + telWa(P.datos.telefono) + '&text=' + encodeURIComponent(mensajeTurno(P)), '_blank');
+  waA(P.datos.telefono, mensajeTurno(P));
 };
 $('btnWaChat').onclick = function () {
   var P = S.ultima; $('p1').classList.add('ok'); marcarEnvioCliente(P.numero);
-  window.open('https://api.whatsapp.com/send?phone=' + telWa(P.datos.telefono) + '&text=' + encodeURIComponent(mensaje(P)), '_blank');
+  waA(P.datos.telefono, mensaje(P));
 };
 /* Grupos para compartir: Chrome deja máximo 10 archivos y ~50 MB por envío. Se empieza con 10 por grupo;
    si un celular rechaza el grupo dos veces, ese celular baja a la mitad (10 → 5 → 2 → 1) y lo recuerda. */
@@ -1739,10 +1740,15 @@ function compartir(files, texto, paso, btnId) {
     var hechos = q.lotes.slice(0, q.i).reduce(function (a, l) { return a + l.length; }, 0), resto = files.slice(hechos);
     var mb = resto.reduce(function (a, f) { return a + (f.size || 0); }, 0) / 1e6;
     $('shTxt').innerHTML = (hechos ? 'Ya se enviaron ' + hechos + ' de ' + files.length + '. ' : '') + 'Faltan <b>' + resto.length + ' archivo(s)</b>. No se perdió nada.<br>Lo más rápido: descargarlas y adjuntarlas todas juntas en el chat del cliente.';
-    $('shDiag').textContent = 'Detalle para soporte: ' + ((e && e.name) || 'error') + (e && e.message ? ' – ' + e.message : '') + ' · ' + lote.length + ' archivo(s) en el grupo · ' + mb.toFixed(1) + ' MB · ' + (navigator.userAgent.match(/Android [\d.]+|Chrome\/\d+/g) || []).join(' ');
+    var tipos = {}; lote.forEach(function (f) { var t = (f.type || '?') + ' .' + ((f.name || '').split('.').pop() || '?'); tipos[t] = (tipos[t] || 0) + 1; });
+    var mayor = lote.reduce(function (a, f) { return Math.max(a, f.size || 0); }, 0) / 1e6;
+    $('shDiag').textContent = 'Detalle para soporte: ' + ((e && e.name) || 'error') + (e && e.message ? ' – ' + e.message : '') + ' · ' + lote.length + ' archivo(s) en el grupo · ' + mb.toFixed(1) + ' MB (el más pesado ' + mayor.toFixed(1) + ' MB) · ' + Object.keys(tipos).map(function (k) { return k + '×' + tipos[k]; }).join(', ') + ' · ' + (navigator.userAgent.match(/Android [\d.]+|Chrome\/\d+/g) || []).join(' ');
     $('btnShBajar').onclick = function () { delete S.colas[paso]; descargarVarios(resto, paso, btnId); };
     $('btnShOtra').onclick = function () { mostrar('mShFallo', false); };   // el botón queda en el mismo grupo: se toca otra vez
     $('btnShUna').onclick = function () { q.lotes = resto.map(function (f) { return [f]; }); q.i = 0; n = q.lotes.length; rotulo(); mostrar('mShFallo', false); };
+    // grupos de 3: menos toques que de a una; algunos celulares viejos no aceptan muchas fotos juntas
+    $('btnShTres').onclick = function () { q.lotes = []; for (var j = 0; j < resto.length; j += 3) q.lotes.push(resto.slice(j, j + 3)); q.i = 0; n = q.lotes.length; rotulo(); mostrar('mShFallo', false); };
+    mostrar('btnShTres', resto.length > 3);
     if (btnId) $(btnId).textContent = q.label + ' (reintentar' + (n > 1 ? ' grupo ' + (q.i + 1) + ' de ' + n : '') + ')';
     mostrar('mShFallo', true);
   });
@@ -2108,7 +2114,25 @@ function appUrl() { return location.origin + location.pathname; }
 function titulo(s) { return String(s || '').toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }); }
 function sumaItems(l) { return (l || []).reduce(function (a, i) { return a + Number(i.cantidad || 1) * Number(i.valor || 0); }, 0); }
 function linItem(i, conPrecio) { return (i.concepto || '') + (Number(i.cantidad) > 1 ? ' x' + i.cantidad : '') + (conPrecio ? ' – ' + fmt(Number(i.cantidad || 1) * Number(i.valor || 0)) : ''); }
-function waA(tel, texto) { window.open('https://api.whatsapp.com/send?phone=' + telWa(tel) + '&text=' + encodeURIComponent(texto), '_blank'); }
+/* En el computador, la app de WhatsApp para Windows daña los emojis (salen como �) y junta todo en un párrafo cuando el
+   texto llega por el enlace. Por eso en el PC el mensaje se copia y se abre el chat vacío: se pega con Ctrl + V y sale perfecto. */
+function waA(tel, texto) {
+  var url = 'https://api.whatsapp.com/send?phone=' + telWa(tel);
+  if (esPC() && navigator.clipboard && navigator.clipboard.writeText) {
+    var ventana = window.open(url, '_blank');   // se abre ya (dentro del clic), el texto va al portapapeles
+    navigator.clipboard.writeText(texto).then(avisoPegar, function () {
+      if (ventana) try { ventana.location.href = url + '&text=' + encodeURIComponent(texto); } catch (e) {}
+    });
+    return;
+  }
+  window.open(url + '&text=' + encodeURIComponent(texto), '_blank');
+}
+function avisoPegar() {
+  var t = $('toastPegar');
+  if (!t) { t = document.createElement('div'); t.id = 'toastPegar'; t.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:10000;max-width:92%;background:#e8f5e1;color:#1f4d12;border:2px solid #7cb65a;border-radius:12px;padding:14px 18px;font-size:16px;box-shadow:0 4px 18px rgba(0,0,0,.25);text-align:center'; document.body.appendChild(t); }
+  t.innerHTML = '📋 <b>El mensaje quedó copiado.</b><br>En el chat de WhatsApp presione <b>Ctrl + V</b> y luego <b>Enter</b>.';
+  t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 12000);
+}
 function boton(cont, txt, cls, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls + ' peq'; b.textContent = txt; b.onclick = fn; cont.appendChild(b); return b; }
 function diasDesde(s) { var m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})/); if (!m) return 0; var d = new Date(+m[1], +m[2] - 1, +m[3]), h = new Date(); h.setHours(0, 0, 0, 0); return Math.max(0, Math.round((h - d) / 86400000)); }
 function txtDias(n) { return n === 0 ? 'hoy' : (n === 1 ? 'hace 1 día' : 'hace ' + n + ' días'); }
