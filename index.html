@@ -1641,7 +1641,7 @@ function abrirListoRapida(P) {
 $('btnLrOk').onclick = function () { mostrar('mListoRapida', false); };
 function telWa(t) { t = String(t).replace(/\D/g, ''); return t.length === 10 ? '57' + t : t; }
 function abrirListo(P) {
-  P.trato = S.trato;
+  P.trato = S.trato; reiniciarCompartir('p2', 'btnWaFotos'); reiniciarCompartir('p3');
   var esTurno = P.datos.modo === 'turno';
   $('listoTitulo').textContent = esTurno ? 'Turno separado' : 'Orden de ingreso guardada';
   mostrar('pasosTurno', esTurno); mostrar('boxPdfListo', !esTurno);
@@ -1724,15 +1724,31 @@ function descargarVarios(files, paso, btnId) {
   })();
   $('btnPcOtra').onclick = function () { descargarVarios(files, paso, btnId); };
 }
+function baseBoton(btnId) {
+  var b = btnId && $(btnId); if (!b) return '';
+  if (!b.dataset.base) b.dataset.base = b.textContent.replace(/ \((grupo|reintentar).*$| ✓$/, '');
+  return b.dataset.base;
+}
+/* deja el botón de compartir como nuevo (se llama al abrir otro informe/orden: así no queda "grupo 2 de 2" de la orden anterior) */
+function reiniciarCompartir(paso, btnId) {
+  S.colas = S.colas || {}; S.compartidos = S.compartidos || {};
+  delete S.colas[paso]; delete S.compartidos[paso];
+  if (btnId && $(btnId)) $(btnId).textContent = baseBoton(btnId);
+}
 function compartir(files, texto, paso, btnId) {
-  S.colas = S.colas || {};
+  S.colas = S.colas || {}; S.compartidos = S.compartidos || {};
+  // ya se compartieron todas: no repetir sin preguntar (antes un toque de más mandaba las fotos dos veces)
+  if (S.compartidos[paso] === files && !S.colas[paso] && !confirm('Estas fotos ya se compartieron completas.\n\n¿Enviarlas OTRA VEZ?')) return;
   var q = S.colas[paso];
-  if (!q || q.src !== files) q = S.colas[paso] = { src: files, lotes: lotesArchivos(files), i: 0, fallo: 0, label: btnId && $(btnId) ? $(btnId).textContent.replace(/ \((grupo|reintentar).*$| ✓$/, '') : '' };
+  if (!q || q.src !== files) {
+    q = S.colas[paso] = { src: files, lotes: lotesArchivos(files), i: 0, fallo: 0, label: baseBoton(btnId) };
+    if (btnId && $(btnId)) $(btnId).textContent = q.label;
+  }
   var n = q.lotes.length, lote = q.lotes[q.i] || [];
   function rotulo() { if (btnId) $(btnId).textContent = q.label + (n > 1 ? ' (grupo ' + (q.i + 1) + ' de ' + n + ')' : ''); }
   function avanzar() {
     q.i++; q.fallo = 0;
-    if (q.i >= n) { $(paso).classList.add('ok'); if (btnId) $(btnId).textContent = q.label + ' ✓'; delete S.colas[paso]; }
+    if (q.i >= n) { $(paso).classList.add('ok'); if (btnId) $(btnId).textContent = q.label + ' ✓'; delete S.colas[paso]; S.compartidos[paso] = files; }
     else rotulo();
   }
   compartirLote(lote, paso, avanzar, function (e) {
@@ -1767,12 +1783,19 @@ function compartirLote(files, paso, alTerminar, deAUna) {
   if (navigator.canShare && navigator.canShare(data)) {
     // Algunos celulares devuelven error aunque WhatsApp sí recibió las fotos. Si mientras tanto la app quedó
     // en segundo plano (se abrió WhatsApp), se toma como enviado para no repetir el grupo ni partirlo.
-    var salio = false, vig = function () { if (document.visibilityState === 'hidden') salio = true; };
+    // Al volver de WhatsApp, algunos celulares (y WhatsApp del PC) nunca avisan que terminó: si a los 2 s de volver
+    // el envío no ha respondido, se da por hecho y se pasa al siguiente grupo (así el siguiente toque sí funciona).
+    var salio = false, listo = false, vig = function () {
+      if (document.visibilityState === 'hidden') { salio = true; return; }
+      if (salio) setTimeout(function () { if (!listo) { listo = true; S.shareEnCurso = 0; document.removeEventListener('visibilitychange', vig); alTerminar(); } }, 2000);
+    };
     document.addEventListener('visibilitychange', vig);
     var antes = S.shareEnCurso || 0; S.shareEnCurso = Date.now();
-    navigator.share(data).then(function () { S.shareEnCurso = 0; document.removeEventListener('visibilitychange', vig); alTerminar(); })
+    navigator.share(data).then(function () { S.shareEnCurso = 0; document.removeEventListener('visibilitychange', vig); if (!listo) { listo = true; alTerminar(); } })
       .catch(function (e) {
         document.removeEventListener('visibilitychange', vig);
+        if (listo) return;   // ya se dio por enviado al volver de WhatsApp
+        listo = true;
         if (e.name === 'InvalidStateError') { S.shareEnCurso = antes; return esperarShare(); }   // el anterior sigue en curso: este no cuenta
         S.shareEnCurso = 0;
         if (e.name === 'AbortError') return;
@@ -2114,23 +2137,16 @@ function appUrl() { return location.origin + location.pathname; }
 function titulo(s) { return String(s || '').toLowerCase().replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }); }
 function sumaItems(l) { return (l || []).reduce(function (a, i) { return a + Number(i.cantidad || 1) * Number(i.valor || 0); }, 0); }
 function linItem(i, conPrecio) { return (i.concepto || '') + (Number(i.cantidad) > 1 ? ' x' + i.cantidad : '') + (conPrecio ? ' – ' + fmt(Number(i.cantidad || 1) * Number(i.valor || 0)) : ''); }
-/* En el computador, la app de WhatsApp para Windows daña los emojis (salen como �) y junta todo en un párrafo cuando el
-   texto llega por el enlace. Por eso en el PC el mensaje se copia y se abre el chat vacío: se pega con Ctrl + V y sale perfecto. */
+/* En el computador, a veces la app de WhatsApp para Windows daña los emojis (salen como �) y junta todo en un párrafo.
+   El mensaje se sigue abriendo escrito en el chat, y además queda copiado: si sale dañado, se borra y se pega con Ctrl + V. */
 function waA(tel, texto) {
-  var url = 'https://api.whatsapp.com/send?phone=' + telWa(tel);
-  if (esPC() && navigator.clipboard && navigator.clipboard.writeText) {
-    var ventana = window.open(url, '_blank');   // se abre ya (dentro del clic), el texto va al portapapeles
-    navigator.clipboard.writeText(texto).then(avisoPegar, function () {
-      if (ventana) try { ventana.location.href = url + '&text=' + encodeURIComponent(texto); } catch (e) {}
-    });
-    return;
-  }
-  window.open(url + '&text=' + encodeURIComponent(texto), '_blank');
+  window.open('https://api.whatsapp.com/send?phone=' + telWa(tel) + '&text=' + encodeURIComponent(texto), '_blank');
+  if (esPC() && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(avisoPegar, function () {});
 }
 function avisoPegar() {
   var t = $('toastPegar');
   if (!t) { t = document.createElement('div'); t.id = 'toastPegar'; t.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:10000;max-width:92%;background:#e8f5e1;color:#1f4d12;border:2px solid #7cb65a;border-radius:12px;padding:14px 18px;font-size:16px;box-shadow:0 4px 18px rgba(0,0,0,.25);text-align:center'; document.body.appendChild(t); }
-  t.innerHTML = '📋 <b>El mensaje quedó copiado.</b><br>En el chat de WhatsApp presione <b>Ctrl + V</b> y luego <b>Enter</b>.';
+  t.innerHTML = '📋 El mensaje también quedó <b>copiado</b>.<br>Si en WhatsApp sale con símbolos raros (<b>�</b>) o todo pegado: bórrelo (Ctrl + A, Suprimir) y péguelo con <b>Ctrl + V</b>.';
   t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 12000);
 }
 function boton(cont, txt, cls, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls + ' peq'; b.textContent = txt; b.onclick = fn; cont.appendChild(b); return b; }
@@ -3236,6 +3252,7 @@ function abrirEnviarInf(inf, txt, d, etapa) {
 function cargarFotosEi() {
   var inf = S.ei.inf;
   {
+    reiniciarCompartir('e2', 'btnEiFotos');
     $('btnEiFotos').disabled = true; $('eiFotosTxt').textContent = 'Preparando ' + inf.numFotos + ' foto(s)…';
     traerFotosInforme(inf, function (files, fallas, error) {
       S.ei.files = files;
@@ -3446,7 +3463,7 @@ function abrirEntrega(o) {
   $('errEn').textContent = '';
   var ids = []; try { ids = JSON.parse(o.FOTOS_FIN || '[]') || []; } catch (e) {}
   S.entFin = { n: ids.length, files: null };
-  mostrar('enFotosBox', ids.length > 0 && !papel); $('btnEnFotos').textContent = '📸 Compartir fotos del trabajo terminado';
+  mostrar('enFotosBox', ids.length > 0 && !papel); reiniciarCompartir('en2', 'btnEnFotos');
   if (ids.length && !papel) {
     $('btnEnFotos').disabled = true;
     traerVarios(ids.length, function (k) {
