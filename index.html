@@ -243,7 +243,9 @@
     <div id="boxGarantia" class="card oculto" style="background:#fde7e7;border-color:#f09595">
       <h3 style="color:#a32d2d" id="garTitulo">🔁 Ingreso por garantía</h3>
       <div id="garTxt" style="font-size:15px;line-height:1.45"></div>
-      <div class="nota">Al cliente le llega que <b>se validará si es garantía</b>: si lo es, no tiene costo; si no lo es, se le envía la cotización (el técnico la hace en su informe) para que la apruebe.</div>
+      <label style="margin-top:8px">¿El cliente ve que es una garantía?</label>
+      <div class="seg" id="segGarVe"><button data-v="si" class="on" type="button">Sí: avisarle</button><button data-v="no" type="button">No: interna</button></div>
+      <div class="nota" id="garNota">Al cliente le llega que <b>se validará si es garantía</b>: si lo es, no tiene costo; si no lo es, se le envía la cotización (el técnico la hace en su informe) para que la apruebe.</div>
       <button class="btn sec peq" id="btnNoGarantia" type="button">No es garantía: quitar el vínculo</button>
     </div>
     <div class="card">
@@ -497,6 +499,7 @@
       <div class="nota">Escriba cada repuesto o trabajo que hay que cobrarle al cliente, con su código, concepto, cantidad y valor (todas las casillas son obligatorias).<br>
         Puede agregar varios ítems, repuestos y servicios. Ejemplos: repuesto <i>S-1 · SENSOR PEDALEO ASISTIDO</i>; servicios <i>MDO · DESPINCHE</i>, <i>MDO · INSTALACIÓN DE LLANTA</i>.<br>
         Alexander o Tatiana le envían esta cotización al cliente. <b>Mientras el cliente no la apruebe, NO haga estos trabajos.</b> Cuando la orden salga 🟢 Aprobado, haga solo los ítems marcados con ✅.<br>🛡️ <b>Garantía sin costo:</b> escriba <b>GARANTÍA</b> en el concepto (ej.: <i>GARANTÍA orden 5005 – reparación cable</i>) y deje el valor en 0.</div>
+      <div class="nota oculto" id="infGarNota" style="background:#fde7e7;border-radius:10px;padding:8px 10px;color:#791f1f"></div>
       <div id="infItems"></div>
       <button class="btn sec peq" id="btnInfItem" type="button">+ Agregar ítem</button>
       <div class="total"><span>Total</span><span id="infTotal">$ 0</span></div>
@@ -1022,7 +1025,7 @@ function mockApi(o) {
       if (o.accion === 'enviarCorreo') { var fc = mockFila(o.numero); if (!fc.EMAIL) return rej(new Error('La orden no tiene un correo válido')); fc.CORREO_ENVIADO = 'hoy a ' + fc.EMAIL; mock.correos = (mock.correos || []).concat([{ to: fc.EMAIL, texto: o.texto }]); return res({ ok: true, email: fc.EMAIL, pdf: !!fc.pdfCli, fotos: fc.NUM_ARCHIVOS, omitidos: 0 }); }
       if (o.accion === 'recibir') { var fr = mock.filas.filter(function (x) { return x.NUMERO == o.numero; })[0]; if (!fr || fr.ETAPA !== 'TURNO') return rej(new Error('La orden ya fue recibida')); Object.assign(fr, { ETAPA: 'EN TALLER', NOMBRE: o.datos.nombre, FECHA_LLEGADA: 'hoy', RECIBE_LLEGADA: us });
         return res({ ok: true, numero: fr.NUMERO, fecha: hoyISO(), recibe: us, carpeta: fr.CARPETA_URL }); }
-      if (o.accion === 'guardar') { mock.ultimo++; var dd = o.datos; var f = { GARANTIA_DE: dd.garantiaDe || '', CEDULA: dd.cedula || '', EMAIL: dd.email || '', NUMERO: mock.ultimo, ETAPA: dd.modo === 'turno' ? 'TURNO' : 'EN TALLER', TURNO_FECHA_HORA: dd.modo === 'turno' ? dd.turno : '', CEDULA: dd.cedula, EMAIL: dd.email, MODELO: dd.modelo, COLOR: dd.color, MOTIVO: dd.motivo, COTIZACION: dd.cotizacion, ITEMS: JSON.stringify(dd.items || []), TECNICO: dd.tecnico, ESTADO_FISICO: dd.estado, ELEMENTOS: dd.elementos, MOTOR_CHASIS: dd.motorChasis, TRATO: dd.trato, TOTAL: dd.total === '' ? '' : String(dd.total), ABONO: dd.abono === '' ? '' : String(dd.abono), MEDIO_ABONO: dd.medioAbono, FECHA_HORA: new Date().toISOString().slice(0, 16).replace('T', ' '), FECHA: hoyISO(), RECIBE: us, NOMBRE: o.datos.nombre, TELEFONO: o.datos.telefono, TIPO_VEHICULO: o.datos.tipo, PDF_URL: '', CARPETA_URL: 'https://drive.google.com/drive/folders/DEMO', IMPRESA: '', ESTADO: 'ACTIVA', NUM_ARCHIVOS: 0, CANAL: o.datos.canal === 'papel' ? 'SIN WHATSAPP (FIRMA EN PAPEL)' : 'WHATSAPP' };
+      if (o.accion === 'guardar') { mock.ultimo++; var dd = o.datos; var f = { GARANTIA_DE: dd.garantiaDe || '', GARANTIA_OCULTA: dd.garantiaOculta && dd.garantiaDe ? 'SI' : '', CEDULA: dd.cedula || '', EMAIL: dd.email || '', NUMERO: mock.ultimo, ETAPA: dd.modo === 'turno' ? 'TURNO' : 'EN TALLER', TURNO_FECHA_HORA: dd.modo === 'turno' ? dd.turno : '', CEDULA: dd.cedula, EMAIL: dd.email, MODELO: dd.modelo, COLOR: dd.color, MOTIVO: dd.motivo, COTIZACION: dd.cotizacion, ITEMS: JSON.stringify(dd.items || []), TECNICO: dd.tecnico, ESTADO_FISICO: dd.estado, ELEMENTOS: dd.elementos, MOTOR_CHASIS: dd.motorChasis, TRATO: dd.trato, TOTAL: dd.total === '' ? '' : String(dd.total), ABONO: dd.abono === '' ? '' : String(dd.abono), MEDIO_ABONO: dd.medioAbono, FECHA_HORA: new Date().toISOString().slice(0, 16).replace('T', ' '), FECHA: hoyISO(), RECIBE: us, NOMBRE: o.datos.nombre, TELEFONO: o.datos.telefono, TIPO_VEHICULO: o.datos.tipo, PDF_URL: '', CARPETA_URL: 'https://drive.google.com/drive/folders/DEMO', IMPRESA: '', ESTADO: 'ACTIVA', NUM_ARCHIVOS: 0, CANAL: o.datos.canal === 'papel' ? 'SIN WHATSAPP (FIRMA EN PAPEL)' : 'WHATSAPP' };
         if (dd.modo === 'rapida' && dd.costoFijoBat) f.COSTO_FIJO_BAT = 20000;
         if (dd.modo === 'rapida') { f.RAPIDA = 'SI'; f.ETAPA = 'TERMINADO'; f.ACEPTACION = 'NO APLICA (MECÁNICA RÁPIDA)'; f.ITEMS_APROBADOS = JSON.stringify(dd.items || []); f.TOTAL_APROBADO = (dd.items || []).reduce(function (a, i) { return a + Number(i.cantidad || 1) * Number(i.valor || 0); }, 0); }
         mock.filas.push(f);
@@ -1168,6 +1171,12 @@ function verTab(t) {
   if (t === 'Informes') { cargarInformes(); window.scrollTo(0, 0); }
   if (t === 'Tablero') { cargarTablero(); window.scrollTo(0, 0); }
 }
+/* Al volver a la app (otra pestaña, WhatsApp, pantalla apagada) la lista de Órdenes se actualiza sola si lleva más de
+   1 minuto sin recargar: así lo que hizo otra persona (ej. Tatiana marcó Entregado) se ve sin salirse y volver a entrar. */
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible' || !S.pin) return;
+  if ($('tabLista').classList.contains('on') && Date.now() - (S.listaT || 0) > 60000 && !document.querySelector('.modal:not(.oculto)')) cargarLista();
+});
 $('tabNuevo').onclick = function () { verTab('Nuevo'); };
 $('tabLista').onclick = function () { verTab('Lista'); };
 $('tabInformes').onclick = function () { verTab('Informes'); };
@@ -1386,7 +1395,7 @@ function leerForm() {
     cotizacion: $('f_cotizacion').value.trim(), items: leerItems(),
     total: $('f_total').value === '' ? '' : Number($('f_total').value), abono: $('f_abono').value === '' ? '' : Number($('f_abono').value),
     medioAbono: $('f_medio').value, tecnico: $('f_tecnico').value, costoFijoBat: modo() === 'rapida' && $('f_cfbat').checked, motorChasis: $('f_motor').value.trim().toUpperCase(),
-    separaTurno: modo() !== 'ingreso', enTaller: modo() !== 'turno', canal: S.canal, modo: modo(), garantiaDe: S.garantiaDe || '',
+    separaTurno: modo() !== 'ingreso', enTaller: modo() !== 'turno', canal: S.canal, modo: modo(), garantiaDe: S.garantiaDe || '', garantiaOculta: !!(S.garantiaDe && S.garantiaOculta),
     turno: modo() === 'turno' ? ($('f_turnoFecha').value + ' ' + $('f_turnoHora').value).trim() : (S.recibir ? S.recibir.TURNO_FECHA_HORA : '')
   };
 }
@@ -1522,7 +1531,7 @@ function mensaje(P) {
     'Adjuntamos las imágenes del ingreso de su vehículo 📸, registrando su estado actual al momento de la recepción.\n\n' +
     '🔹 Orden de ingreso No. ' + P.numero + '\n' +
     '🔹 Nombre Persona que realiza el ingreso: ' + P.recibe + '\n\n' +
-    (d.garantiaDe ? '🔁 *Solicitud de garantía de la orden No. ' + d.garantiaDe + '*\nNuestro técnico revisará el vehículo para validar si lo reportado está cubierto por la garantía del servicio anterior. Si es garantía, no tiene costo. Si no lo es, le enviaremos la cotización de lo que se necesite para que usted la apruebe antes de hacer cualquier arreglo.\n\n' : '') +
+    (d.garantiaDe && !d.garantiaOculta ? '🔁 *Solicitud de garantía de la orden No. ' + d.garantiaDe + '*\nNuestro técnico revisará el vehículo para validar si lo reportado está cubierto por la garantía del servicio anterior. Si es garantía, no tiene costo. Si no lo es, le enviaremos la cotización de lo que se necesite para que usted la apruebe antes de hacer cualquier arreglo.\n\n' : '') +
     'Estas imágenes o vídeos son parte de nuestro proceso de registro para garantizar transparencia y calidad en el servicio.\n\n' +
     '📋 *Condiciones del servicio*\n' +
     '• Una vez se indique que el bien aquí reportado ya puede ser recogido en nuestras instalaciones por el propietario, se esperará máximo 2 días calendario después de la fecha de notificación enviada vía WhatsApp al teléfono indicado. Después de transcurrido este tiempo, se cobrará por día de parqueadero un valor de $10.000 para motos y bicimotos, $6.000 patinetas y bicicletas y $3.000 repuestos.\n' +
@@ -1845,7 +1854,7 @@ $('btnDescargarPdf').onclick = function () { descargar(S.ultima.pdf); };
 $('btnNuevo').onclick = function () { mostrar('mListo', false); window.scrollTo(0, 0); revisarFaltantes(); };
 
 function limpiarForm() {
-  S.recibir = null; S.borrId = null; $('borrIngTxt').textContent = ''; S.garantiaDe = ''; mostrar('boxGarantia', false);
+  S.recibir = null; S.borrId = null; $('borrIngTxt').textContent = ''; S.garantiaDe = ''; S.garantiaOculta = false; mostrar('boxGarantia', false);
   $('segTurno').querySelector('[data-v=taller]').click();
   ['f_nombre', 'f_telefono', 'f_cedula', 'f_email', 'f_tipo', 'f_modelo', 'f_color', 'f_motivo', 'f_estado', 'f_elementos', 'f_cotizacion', 'f_total', 'f_abono', 'f_medio', 'f_turnoFecha', 'f_turnoHora', 'f_tecnico', 'f_motor']
     .forEach(function (id) { $(id).value = ''; });
@@ -2016,6 +2025,7 @@ $('soloTurnos').onchange = function () { if (this.checked) $('soloFaltan').check
 $('btnVerTurnos').onclick = function () { $('soloTurnos').checked = true; $('soloFaltan').checked = false; $('tabLista').onclick.call($('tabLista')); };
 function cargarLista() {
   $('lista').innerHTML = '<div class="nota">Cargando…</div>';
+  S.listaT = Date.now();
   api({ accion: 'listar', cantidad: 300 }).then(function (r) {
     S.ordenesCache = r.ordenes;
     var fe = $('filtroEtapa').value;
@@ -2087,7 +2097,7 @@ function cargarLista() {
       var ml = d.querySelector('[data-a=mail]');
       if (ml) ml.onclick = function () {
         if (!confirm((o.CORREO_ENVIADO ? 'Ya se envió: ' + o.CORREO_ENVIADO + '\n\n' : '') + '¿Enviar la orden de ingreso y las fotos de la orden ' + o.NUMERO + ' a ' + o.EMAIL + '?')) return;
-        var P = { numero: o.NUMERO, recibe: o.RECIBE, trato: 'x', datos: { nombre: o.NOMBRE, canal: esPapel(o) ? 'papel' : 'whatsapp', garantiaDe: o.GARANTIA_DE || '' } };
+        var P = { numero: o.NUMERO, recibe: o.RECIBE, trato: 'x', datos: { nombre: o.NOMBRE, canal: esPapel(o) ? 'papel' : 'whatsapp', garantiaDe: o.GARANTIA_DE || '', garantiaOculta: o.GARANTIA_OCULTA === 'SI' } };
         ml.disabled = true; ml.textContent = 'Enviando…';
         api({ accion: 'enviarCorreo', numero: o.NUMERO, texto: mensajeCorreo(P) }).then(function (r) { alert('✓ Enviado a ' + r.email + (r.pdf ? '' : ' (sin PDF: esta orden es anterior a los correos; envíelo por WhatsApp)') + '.'); cargarLista(); })
           .catch(function (e) { alert('No se pudo enviar: ' + e.message); ml.disabled = false; ml.textContent = '📧 Enviar correo'; });
@@ -2304,14 +2314,15 @@ function limpiarItems(l) {
     .map(function (i) { var o = { codigo: String(i.codigo || '').trim().toUpperCase(), concepto: String(i.concepto || '').trim(), cantidad: Number(i.cantidad || 0), valor: Number(i.valor || 0) }; if (i.op) o.op = Number(i.op); return o; });
 }
 /* revisa la cotización y los componentes; marca en rojo lo que falta. Devuelve la lista de faltantes */
-function validarInforme(contItems, itemsCrudos, contComps, comps, tipo, desc, hallazgo) {
+function validarInforme(contItems, itemsCrudos, contComps, comps, tipo, desc, hallazgo, deGarantia) {
   var e = [], items = limpiarItems(itemsCrudos);
   if (!items.length) e.push('la cotización (al menos un ítem)');
   var malIt = false, cero = false;
   contItems.querySelectorAll('.itc').forEach(function (d, k) {
     var i = itemsCrudos[k] || {};
     // valor $0 solo para garantía: el concepto debe decir GARANTÍA (así queda claro para el cliente y en el Excel)
-    var gar = /GARANT/i.test(String(i.concepto || '') + ' ' + String(i.codigo || ''));
+    // en una orden de garantía (también la interna) se permite $0 sin escribir GARANTÍA (ej. "Mano de obra cambio BMS")
+    var gar = deGarantia || /GARANT/i.test(String(i.concepto || '') + ' ' + String(i.codigo || ''));
     var okVal = Number(i.valor) > 0 || (gar && i.valor !== '' && i.valor != null && Number(i.valor) === 0);
     var ok = String(i.codigo || '').trim() && String(i.concepto || '').trim() && Number(i.cantidad) > 0 && okVal;
     if (!okVal && Number(i.valor) === 0) cero = true;
@@ -2622,6 +2633,8 @@ function aplicarTipoInf() {
   var mant = S.inf.tipo === 'mantenimiento';
   mostrar('cardMant', mant);
   mostrar('infHallMant', !!S.inf.hallazgo && !S.inf.cambio);
+  var gd = S.inf.orden && S.inf.orden.GARANTIA_DE; mostrar('infGarNota', !!gd);
+  if (gd) $('infGarNota').innerHTML = '🔁 <b>Esta orden viene por la orden ' + esc(gd) + '</b> (interno). Lo que no se le cobra al cliente va con <b>valor 0</b> (ej. la mano de obra); lo demás con su precio (ej. el repuesto). No hace falta escribir “garantía” en el concepto.';
   $('lblInfDesc').textContent = S.inf.cambio ? 'Por qué hay que cambiarlo (qué encontró al instalarlo) *' : S.inf.hallazgo ? (mant ? 'Mantenimiento adicional: trabajos a realizar / comentarios / observaciones *' : 'Hallazgo nuevo: qué encontró y qué hay que hacer *') : (mant ? 'Trabajos realizados / comentarios / observaciones *' : 'Descripción del proceso, hallazgos y observaciones *');
 }
 $('segTipoInf').querySelectorAll('button').forEach(function (b) {
@@ -2694,7 +2707,7 @@ function guardarAvance(salir) {
 $('btnEnviarInf').onclick = function () {
   var I = S.inf, items = limpiarItems(I.items), comps = I.tipo === 'mantenimiento' ? limpiarComps(I.comps) : [];
   var desc = $('infDesc').value.trim();
-  var e = validarInforme($('infItems'), I.items, $('infComps'), I.comps, I.tipo, desc, I.hallazgo);
+  var e = validarInforme($('infItems'), I.items, $('infComps'), I.comps, I.tipo, desc, I.hallazgo, !!(I.orden && I.orden.GARANTIA_DE));
   if (I.cambio && !I.reemplaza.length) e.unshift('marcar arriba cuál ítem autorizado se cambia');
   if (e.length) { $('errInf').textContent = 'Falta: ' + e.join('; ') + '.'; return; }
   var eq = cambioIgual({ cambio: I.cambio, items: items, reemplaza: I.reemplaza }); if (eq) { $('errInf').textContent = eq; return; }
@@ -3223,7 +3236,7 @@ $('btnRevItem').onclick = function () { S.rev.datos.items.push(nuevoItem(S.rev.d
 $('btnRevVolver').onclick = function () { verTab('Informes'); };
 $('btnRevEnviar').onclick = function () {
   var d = datosRev(), txt = $('revTexto').value.trim(), inf = S.rev.inf, btn = this;
-  var ev = validarInforme($('revItems'), S.rev.datos.items, $('revComps'), S.rev.datos.componentes, d.tipo, d.descripcion, d.hallazgo);
+  var ev = validarInforme($('revItems'), S.rev.datos.items, $('revComps'), S.rev.datos.componentes, d.tipo, d.descripcion, d.hallazgo, !!(S.rev.inf.orden && S.rev.inf.orden.GARANTIA_DE));
   if (ev.length) { $('errRev').textContent = 'Falta: ' + ev.join('; ') + '.'; return; }
   if (!txt) { $('errRev').textContent = 'El mensaje está vacío.'; return; }
   var eq = cambioIgual(d); if (eq) { $('errRev').textContent = eq; return; }
@@ -3816,13 +3829,25 @@ function ingresoDesde(o) {
     var it = []; try { it = JSON.parse(o.ITEMS_APROBADOS || '[]'); } catch (e) {}
     $('garTxt').innerHTML = 'Entregada el ' + esc(String(o.FECHA_ENTREGA).slice(0, 10)) + ' · garantía hasta <b>' + esc(o.GARANTIA_HASTA) + '</b> · técnico ' + esc(titulo(o.TECNICO || 'sin técnico')) + '<br>Motivo de esa vez: ' + esc(o.MOTIVO) +
       (it.length ? '<br>Lo que se hizo: ' + it.map(function (i) { return esc(linItem(i, true)); }).join('; ') : '');
+    S.garantiaOculta = false; pintarGarVe();
     mostrar('boxGarantia', true);
   }
   $('f_motivo').focus();
   window.scrollTo(0, 0);
 }
+function pintarGarVe() {
+  var oc = !!S.garantiaOculta;
+  [].forEach.call($('segGarVe').querySelectorAll('button'), function (b) { b.classList.toggle('on', (b.dataset.v === 'no') === oc); });
+  $('garNota').innerHTML = oc
+    ? '🔒 <b>Garantía interna:</b> al cliente le llega un <b>ingreso normal</b>, sin la palabra garantía (ej. motivo: “revisión de la batería instalada”). Internamente queda enlazada a la orden ' + esc(S.garantiaDe) + ' y el técnico puede poner en <b>$ 0</b> lo que no se cobra (ej. la mano de obra) y con precio lo que sí (ej. la BMS).'
+    : 'Al cliente le llega que <b>se validará si es garantía</b>: si lo es, no tiene costo; si no lo es, se le envía la cotización (el técnico la hace en su informe) para que la apruebe.';
+  var m = $('f_motivo');
+  if (oc) m.value = m.value.replace(/^(SOLICITUD DE )?GARANTÍA orden \d+:\s*/, '');
+  else if (S.garantiaDe && !/GARANTÍA orden/.test(m.value)) m.value = 'SOLICITUD DE GARANTÍA orden ' + S.garantiaDe + ': ' + m.value;
+}
+$('segGarVe').addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (!b) return; S.garantiaOculta = b.dataset.v === 'no'; pintarGarVe(); });
 $('btnNoGarantia').onclick = function () {
-  S.garantiaDe = ''; mostrar('boxGarantia', false);
+  S.garantiaDe = ''; S.garantiaOculta = false; mostrar('boxGarantia', false);
   $('f_motivo').value = $('f_motivo').value.replace(/^(SOLICITUD DE )?GARANTÍA orden \d+:\s*/, '');
 };
 function abrirHoja(q, excluir) {
@@ -3866,7 +3891,7 @@ function abrirReenvio(o) {
   var turno = o.ETAPA === 'TURNO';
   var P = { numero: o.NUMERO, recibe: titulo(o.RECIBE) || o.RECIBE, trato: o.TRATO || 'x',
     datos: { nombre: o.NOMBRE, canal: 'whatsapp', telefono: o.TELEFONO, turno: o.TURNO_FECHA_HORA, tipo: o.TIPO_VEHICULO, modelo: o.MODELO, color: o.COLOR,
-      motivo: o.MOTIVO, abono: numDe(o.ABONO), medioAbono: o.MEDIO_ABONO, garantiaDe: o.GARANTIA_DE || '' } };
+      motivo: o.MOTIVO, abono: numDe(o.ABONO), medioAbono: o.MEDIO_ABONO, garantiaDe: o.GARANTIA_DE || '', garantiaOculta: o.GARANTIA_OCULTA === 'SI' } };
   S.re = { o: o, P: P, turno: turno, fotos: null, pdf: null, texto: turno ? mensajeTurno(P) : mensaje(P) };
   $('reTitulo').textContent = (o.ENVIO_CLIENTE ? 'Reenviar ' : 'Enviar ') + (turno ? 'confirmación del turno' : 'ingreso') + ' · Orden ' + o.NUMERO;
   $('reSub').textContent = o.NOMBRE + ' · ' + o.TELEFONO + ' · hizo el ingreso: ' + (o.RECIBE || '') + (o.ENVIO_CLIENTE ? ' · ya enviado: ' + o.ENVIO_CLIENTE : '');
